@@ -217,6 +217,14 @@ dialog::backdrop{background:#1d2b2880}
       <fieldset>
         <legend>Cômodos</legend>
         <div class="contas" id="contas"></div>
+        <div id="tipoGaragem">
+          <p class="rot" id="rGar">Tipo de garagem</p>
+          <div class="escolha" role="radiogroup" aria-labelledby="rGar">
+            <label><input type="radio" name="garagem" value="aberta" checked><span>Aberta, só coberta</span></label>
+            <label><input type="radio" name="garagem" value="fechada"><span>Fechada, com portão</span></label>
+          </div>
+          <p class="nota" id="notaGaragem"></p>
+        </div>
         <p class="rot" id="rTam">Tamanho</p>
         <div class="escolha" role="radiogroup" aria-labelledby="rTam">
           <label><input type="radio" name="padrao" value="compacta"><span>Compacta</span></label>
@@ -405,6 +413,7 @@ dialog::backdrop{background:#1d2b2880}
     escritorio: { nome: 'Escritório', cor: '#d3c9e8' },
     extra: { nome: 'Cômodo próprio', cor: '#e8cfdc' }, // criado pela pessoa: nome, medida, janela e ligação são dela
     corredor: { nome: 'Circulação', cor: '#dfe3e2' },
+    garagemF: { nome: 'Garagem fechada', cor: '#c3cbd1' }, // com paredes, portão para a rua e porta para a casa
     garagem: { nome: 'Garagem', cor: '#cdd3d4', aberto: true },
     varanda: { nome: 'Varanda', cor: '#dbe5b9', aberto: true },
     gourmet: { nome: 'Área gourmet', cor: '#ecc9a0', aberto: true },
@@ -424,7 +433,9 @@ dialog::backdrop{background:#1d2b2880}
   const MINIMOS = { quarto: [8, 240], suite: [9, 250], banho: [2.3, 110], banhoS: [2.3, 110], sala: [11, 270], jantar: [6, 210], cozinha: [5, 180], lavanderia: [2, 120], escritorio: [5, 200], corredor: [0, 90] };
   // Garagem, por carro: o mínimo é o mais comum nos códigos de obras (12,50 m²); as larguras são as que o app usa para 1, 2 e 3 carros.
   const VAGA = { w: 250, h: 500 }, GARAGEM_W = [0, 300, 500, 750];
-  const vagas = c => c.h >= VAGA.h ? Math.floor(c.w / VAGA.w) : 0; // o comprimento é no sentido da rua
+  const ehGaragem = c => c.tipo === 'garagem' || c.tipo === 'garagemF', vaoLivre = c => c.tipo === 'garagemF' ? PAREDE : 0;
+  const vagas = c => c.h - vaoLivre(c) >= VAGA.h ? Math.floor((c.w - vaoLivre(c)) / VAGA.w) : 0; // medida livre; o comprimento é no sentido da rua
+  const PORTAO = 220; // menor portão aceito, em cm
   const PRECISA_JANELA = ['quarto', 'suite', 'sala', 'escritorio', 'cozinha', 'banho', 'banhoS', 'lavanderia'];
   const DORME = ['quarto', 'suite'];
   const ACESSO = {
@@ -438,6 +449,7 @@ dialog::backdrop{background:#1d2b2880}
     jantar: ['sala', 'corredor'],
     corredor: ['sala', 'jantar', 'corredor', 'cozinha'],
     sala: [],
+    garagemF: ['corredor', 'lavanderia', 'cozinha', 'jantar', 'sala', 'escritorio'],
     gourmet: ['cozinha', 'jantar', 'sala', 'lavanderia', 'corredor'],
     patio: ['corredor', 'lavanderia', 'cozinha', 'jantar', 'sala']
   };
@@ -674,11 +686,21 @@ dialog::backdrop{background:#1d2b2880}
       usadas.splice(usadas.indexOf(u), 1); posicionar(u.p, u.para, a, usadas, planta.espelho);
     }
 
+    // Portão da garagem fechada: no maior trecho livre da parede da rua.
+    const portoes = [], semPortao = [];
+    for (const r of fechados) if (r.tipo === 'garagemF') {
+      const k = 'g:' + r.id, a = aj[k] || {}, seg = ext[r.id].filter(t => t.lado === 'S').sort((p, q) => (q.b - q.a) - (p.b - p.a))[0], max = seg ? seg.b - seg.a - 2 * PAREDE - 10 : 0;
+      if (a.modo === 'nenhuma' || max < PORTAO) { semPortao.push(r.id); continue; }
+      const larg = lim(a.larg || r5(max - 10), PORTAO, max), ini0 = seg.a + PAREDE, livre = seg.b - PAREDE - larg - ini0, t = a.t === undefined ? .5 : a.t;
+      const p = { k, a: r.id, b: null, modo: 'portao', eixo: 'h', pos: seg.pos, seg, larg, lado: 'S', ini: ini0 + livre * t, t };
+      portoes.push(p); passagens.push(p);
+    }
+
     // Janelas
     const janelas = [], semJanela = [];
     for (const r of fechados) {
       const validos = ext[r.id].filter(t => t.folga >= JANELA_DIVISA);
-      const portas = [entrada, ...portasFora].filter(p => p && p.a === r.id);
+      const portas = [entrada, ...portasFora, ...portoes].filter(p => p && p.a === r.id);
       const uteis = ts => ts.flatMap(t => subtrair([t], portas.filter(p => p.eixo === t.eixo && p.pos === t.pos).map(p => ({ a: p.ini - 10, b: p.ini + p.larg + 10 })))).filter(t => t.b - t.a >= 95);
       const boas = uteis(foraGaragem(r, validos)).sort((p, q) => (q.b - q.a) - (p.b - p.a));
       const todas = boas.length ? boas : uteis(validos).sort((p, q) => (q.b - q.a) - (p.b - p.a));
@@ -706,7 +728,7 @@ dialog::backdrop{background:#1d2b2880}
     while (fila.length) { const i = fila.pop(); if (vistos.has(i)) continue; vistos.add(i); fila.push(...(viz[i] || [])); }
     const isolados = fechados.filter(r => !vistos.has(r.id)).map(r => r.id);
 
-    return { fechados, abertos, porId, passagens, entrada, janelas, ext, semAcesso, semJanela, isolados, semPorta };
+    return { fechados, abertos, porId, passagens, entrada, janelas, ext, semAcesso, semJanela, isolados, semPorta, semPortao };
   }
 
   /* ---------- nota, avisos e custo ---------- */
@@ -719,7 +741,7 @@ dialog::backdrop{background:#1d2b2880}
     const add = (nivel, titulo, texto, id) => avisos.push({ nivel, titulo, texto, id });
     let priv = 100, circ = 100, vent = 100, dim = 100;
 
-    if (g.entrada) for (const id of g.isolados) { priv -= 40; add('erro', nome(id) + ' sem acesso', 'Não há porta que leve até este cômodo. Encoste-o na circulação ou na sala, ou crie uma porta.', id); }
+    if (g.entrada) for (const id of g.isolados) if (g.porId[id].tipo === 'garagemF') add('dica', nome(id) + ' sem porta para a casa', 'Para entrar em casa é preciso sair dela. Encoste-a na circulação, na lavanderia, na cozinha ou na sala, ou crie uma porta.', id); else { priv -= 40; add('erro', nome(id) + ' sem acesso', 'Não há porta que leve até este cômodo. Encoste-o na circulação ou na sala, ou crie uma porta.', id); }
     if (!g.entrada) { priv = 0; add('erro', 'Casa sem porta de entrada', 'A sala precisa ter uma parede livre com pelo menos 0,90 m de passagem.'); }
     else if (g.porId[g.entrada.a].tipo === 'cozinha') { priv -= 25; add('alerta', 'Entrada pela cozinha', 'A sala não tem parede livre para a porta principal, e a visita entra pela cozinha.', g.entrada.a); }
 
@@ -728,6 +750,7 @@ dialog::backdrop{background:#1d2b2880}
       const a = g.porId[p.a], b = g.porId[p.b];
       for (const [r, s] of [[a, b], [b, a]]) {
         if (DORME.includes(r.tipo) && s.tipo === 'cozinha') { priv -= 35; add('erro', r.nome + ' abre para a cozinha', 'Cheiro, barulho e falta de privacidade. Mude a porta de lugar.', r.id); }
+        if (DORME.includes(r.tipo) && s.tipo === 'garagemF') { priv -= 25; add('alerta', r.nome + ' abre para a garagem', 'Fumaça e cheiro de combustível entram no quarto. Mude a porta de lugar.', r.id); }
         if (r.tipo === 'banho' && s.tipo === 'cozinha') { priv -= 35; add('erro', r.nome + ' abre para a cozinha', 'Muitos códigos de obras não permitem. Mude a porta de lugar.', r.id); }
         if (r.tipo === 'banho' && s.tipo === 'lavanderia') { priv -= 25; add('erro', r.nome + ' abre para a lavanderia', 'Quem usa o banheiro precisa passar pela área de serviço. Mude a porta de lugar.', r.id); }
         if (DORME.includes(r.tipo) && (s.tipo === 'sala' || s.tipo === 'jantar')) { priv -= 9; add('dica', r.nome + ' abre para ' + (s.tipo === 'sala' ? 'a sala' : 'o jantar'), 'Economiza circulação, mas tem menos privacidade.', r.id); }
@@ -736,7 +759,7 @@ dialog::backdrop{background:#1d2b2880}
     }
 
     let util = 0, areaCirc = 0;
-    for (const r of g.fechados) {
+    for (const r of g.fechados) if (r.tipo !== 'garagemF') { // a garagem não entra na área útil nem nas proporções
       const ar = areaInt(r), lado = menorInt(r), prop = (Math.max(r.w, r.h) - PAREDE) / lado, min = MINIMOS[r.tipo];
       util += ar; if (r.tipo === 'corredor') areaCirc += ar;
       if (min && (ar < min[0] || lado < min[1])) {
@@ -747,11 +770,12 @@ dialog::backdrop{background:#1d2b2880}
       const limProp = r.tipo === 'corredor' ? 99 : ['banho', 'banhoS', 'lavanderia', 'extra'].includes(r.tipo) ? 2.5 : r.tipo === 'sala' ? 2 : 1.7;
       if (prop > limProp) { dim -= (prop - limProp) * 22; if (prop > limProp + 0.45) add('dica', r.nome + ' comprido', `A proporção é de ${prop.toFixed(1).replace('.', ',')} para 1, o que dificulta mobiliar.`, r.id); }
     }
-    for (const c of g.abertos) if (c.tipo === 'garagem') {
-      if (!vagas(c)) { dim -= 14; add('alerta', c.nome + ' pequena demais', `Tem ${m(c.w)} de largura e ${m(c.h)} de comprimento. A referência usada é ${m(VAGA.w)} por ${m(VAGA.h)} para cada carro, com o comprimento no sentido da rua.`, c.id); }
+    for (const id of g.semPortao) add('alerta', nome(id) + ' sem portão', `O portão fica na parede do lado da rua e precisa de ${m(PORTAO + 2 * PAREDE + 10)} de parede livre.`, id);
+    for (const c of planta.comodos) if (ehGaragem(c)) {
+      if (!vagas(c)) { dim -= 14; add('alerta', c.nome + ' pequena demais', `Tem ${m(c.w - vaoLivre(c))} de largura e ${m(c.h - vaoLivre(c))} de comprimento. A referência usada é ${m(VAGA.w)} por ${m(VAGA.h)} para cada carro, com o comprimento no sentido da rua.`, c.id); }
       // Faixa livre em frente à garagem, até a rua.
       let x = c.x, livre = 0;
-      for (const o of [...planta.comodos.filter(o => o !== c && (!coberto(o) || o.tipo !== 'garagem') && o.y >= c.y + c.h && o.x < c.x + c.w && o.x + o.w > c.x).sort((a, b) => a.x - b.x), { x: c.x + c.w, w: 0 }]) { livre = Math.max(livre, o.x - x); x = Math.max(x, o.x + o.w); }
+      for (const o of [...planta.comodos.filter(o => o !== c && o.tipo !== 'garagem' && o.y >= c.y + c.h && o.x < c.x + c.w && o.x + o.w > c.x).sort((a, b) => a.x - b.x), { x: c.x + c.w, w: 0 }]) { livre = Math.max(livre, o.x - x); x = Math.max(x, o.x + o.w); }
       if (livre < Math.min(c.w, VAGA.w)) add('alerta', 'Carro não chega à ' + c.nome.toLowerCase(), 'Há um cômodo entre ela e a rua. Arraste a garagem para a frente ou libere a passagem.', c.id);
     }
     const indice = util ? areaCirc / util : 0;
@@ -1060,6 +1084,7 @@ dialog::backdrop{background:#1d2b2880}
     q.banhos = Math.round(n(p.banhos, 0, 3, 1)); q.vagas = Math.round(n(p.vagas, 0, 3, 1));
     if (q.suites < q.quartos && !q.banhos) q.banhos = 1;
     if (!q.suites && !q.banhos) q.banhos = 1;
+    q.garagem = p.garagem === 'fechada' ? 'fechada' : 'aberta';
     q.recuoFrente = r5(n(p.recuoFrente, 0, 15, 4) * 100); q.recuoLado = r5(n(p.recuoLado, 0, 10, 1.5) * 100); q.recuoFundo = r5(n(p.recuoFundo, 0, 30, 1.5) * 100);
     q.padrao = PADROES[p.padrao] ? p.padrao : 'confortavel';
     q.posicao = ['varios', 'solta', 'esquerda', 'direita', 'ambos'].includes(p.posicao) ? p.posicao : 'varios';
@@ -1073,17 +1098,25 @@ dialog::backdrop{background:#1d2b2880}
   const larguraUtil = (pedido, pos) => pos === 'ambos' ? pedido.frente - 2 * BORDA : pedido.frente - pedido.recuoLado * (pos === 'solta' ? 2 : 1) - 2 * BORDA;
 
   // Põe a casa no lote, com garagem e varanda na frente. A área gourmet vai para o fundo, ou para a frente se a casa encostar no muro do fundo.
-  function implantar(cs, pedido, pos, invX, invY, rnd) {
+  // aoLado: garagem fechada ao lado da casa, alinhada com a frente; senão, ela fica adiante da casa, atrás do recuo.
+  function implantar(cs, pedido, pos, invX, invY, rnd, aoLado) {
     let W = 0, H = 0; for (const c of cs) { W = Math.max(W, c.x + c.w); H = Math.max(H, c.y + c.h); }
-    const g = pedido.vagas ? 500 : 0, recuo = Math.max(pedido.recuoFrente, g, pedido.varanda ? 150 : 0);
+    const g = pedido.vagas ? 500 : 0, fechada = g && pedido.garagem === 'fechada', wf = GARAGEM_W[pedido.vagas] + PAREDE, casaW = W; if (aoLado) W += wf;
+    const recuo = fechada ? aoLado ? Math.max(pedido.recuoFrente, pedido.varanda ? 150 : 0) : pedido.recuoFrente + g + PAREDE : Math.max(pedido.recuoFrente, g, pedido.varanda ? 150 : 0);
     const colada = pedido.fundoCasa === 'colada', gm = pedido.gourmet;
     const atras = colada ? 0 : Math.max(pedido.recuoFundo + (gm ? GOURMET_P - MEIA : 0), pedido.fundoCasa === 'quintal' ? QUINTAL : 0);
     if (W > larguraUtil(pedido, pos) || H > pedido.fundo - (colada && gm ? Math.max(recuo, GOURMET_P) : recuo) - atras - 2 * BORDA) return null;
     const x0 = pos === 'esquerda' || pos === 'ambos' ? BORDA : pos === 'direita' ? pedido.frente - W - BORDA : r5((pedido.frente - W) / 2), y0 = colada ? BORDA : pedido.fundo - recuo - BORDA - H;
-    const lista = cs.map(c => ({ ...c, x: x0 + (invX ? W - c.x - c.w : c.x), y: y0 + (invY ? H - c.y - c.h : c.y) }));
+    const gLado = aoLado && rnd() < .5 ? wf : 0; // casa à direita da garagem
+    const lista = cs.map(c => ({ ...c, x: x0 + gLado + (invX ? casaW - c.x - c.w : c.x), y: y0 + (invY ? H - c.y - c.h : c.y) }));
     const yF = y0 + H, gEsq = rnd() < .5;
-    let livreA = x0, livreB = x0 + W;
-    if (g) {
+    let livreA = x0 + gLado, livreB = livreA + casaW;
+    if (fechada) {
+      if (wf > W || (aoLado && H < 200)) return null;
+      const gx = aoLado ? gLado ? x0 : x0 + casaW : gEsq ? x0 : x0 + W - wf, h = VAGA.h + PAREDE;
+      lista.push({ id: 'g0', tipo: 'garagemF', x: gx, y: aoLado ? yF - h : yF, w: wf, h });
+      if (!aoLado) { if (gEsq) livreA = gx + wf; else livreB = gx; }
+    } else if (g) {
       const wg = GARAGEM_W[pedido.vagas];
       let gx = gEsq ? x0 : x0 + W - wg;
       gx = lim(gx, 0, pedido.frente - wg); if (gx < 0) return null;
@@ -1093,11 +1126,11 @@ dialog::backdrop{background:#1d2b2880}
     if (pedido.varanda) {
       const wv = Math.min(450, livreB - livreA - (gm && colada ? 300 : 0));
       if (wv < 180) return null;
-      lista.push({ id: 'v0', tipo: 'varanda', x: g && !gEsq ? livreB - wv : livreA, y: yF, w: wv, h: Math.min(200, recuo) });
-      if (g && !gEsq) livreB -= wv; else livreA += wv;
+      lista.push({ id: 'v0', tipo: 'varanda', x: g && !aoLado && !gEsq ? livreB - wv : livreA, y: yF, w: wv, h: Math.min(200, recuo) });
+      if (g && !aoLado && !gEsq) livreB -= wv; else livreA += wv;
     }
     if (gm) {
-      const [a, b] = colada ? [livreA, livreB] : [x0, x0 + W], wg = r5(Math.min(450, b - a)); if (wg < 280) return null;
+      const [a, b] = colada ? [livreA, livreB] : [x0 + gLado, x0 + gLado + casaW], wg = r5(Math.min(450, b - a)); if (wg < 280) return null;
       lista.push({ id: 'o0', tipo: 'gourmet', x: r5(a + (b - a - wg) * [0, .5, 1][Math.floor(rnd() * 3)]), y: colada ? yF : y0 - GOURMET_P, w: wg, h: GOURMET_P });
     }
     return lista;
@@ -1121,9 +1154,10 @@ dialog::backdrop{background:#1d2b2880}
         const nome = nomes[k], part = PARTIDOS[nome];
         for (let i = 0; i < amostras; i++) {
           const pos = nome === 'patio' ? 'ambos' : posicoes[Math.floor(rnd() * posicoes.length)];
-          const wMax = Math.min(1400, larguraUtil(pedido, pos));
+          const aoLado = pedido.garagem === 'fechada' && pedido.vagas > 0 && nome !== 'patio' && rnd() < .5;
+          const wMax = Math.min(1400, larguraUtil(pedido, pos) - (aoLado ? GARAGEM_W[pedido.vagas] + PAREDE : 0));
           const base = part.gerar(contexto(pedido, pd, rnd), wMax); if (!base) continue;
-          const invY = rnd() < (pedido.gourmet && pedido.fundoCasa !== 'colada' ? .65 : .3), comodos = implantar(base, pedido, pos, rnd() < .5, invY, rnd); if (!comodos) continue;
+          const invY = rnd() < (pedido.gourmet && pedido.fundoCasa !== 'colada' ? .65 : .3), comodos = implantar(base, pedido, pos, rnd() < .5, invY, rnd, aoLado); if (!comodos) continue;
           const planta = { comodos: nomear(comodos), lote, partido: nome, invY, posicao: pos, fundoCasa: pedido.fundoCasa, areaAlvo: alvo, ajustes: {}, padrao,
             recuos: { frente: pedido.recuoFrente, lado: pedido.recuoLado, fundo: pedido.recuoFundo },
             opcoes: { cozinhaAberta: !!pedido.cozinhaAberta, mcmv: !!pedido.mcmv } };
@@ -1269,8 +1303,8 @@ dialog::backdrop{background:#1d2b2880}
   // Acha um lugar livre no lote, de preferência encostado na casa.
   // op, para cômodo próprio: { nome, w, h (medida interna em cm), janela }. Para garagem: { carros: 1 a 3 }.
   function adicionar(planta, tipo, op = {}) {
-    const n = copiar(planta), med = { quarto: [320, 330], suite: [340, 380], banho: [260, 165], banhoS: [260, 165], sala: [400, 450], jantar: [320, 300], cozinha: [300, 330], lavanderia: [200, 200], escritorio: [280, 300], corredor: [115, 300], garagem: [300, 500], varanda: [300, 200], gourmet: [400, 300], patio: [200, 200], extra: [265, 265], coberto: [300, 300] }[tipo], T = TIPOS[tipo].aberto ? 0 : PAREDE;
-    if (op.carros) med[0] = op.justa ? VAGA.w * op.carros : GARAGEM_W[op.carros];
+    const n = copiar(planta), med = { quarto: [320, 330], suite: [340, 380], banho: [260, 165], banhoS: [260, 165], sala: [400, 450], jantar: [320, 300], cozinha: [300, 330], lavanderia: [200, 200], escritorio: [280, 300], corredor: [115, 300], garagem: [300, 500], garagemF: [300 + PAREDE, 500 + PAREDE], varanda: [300, 200], gourmet: [400, 300], patio: [200, 200], extra: [265, 265], coberto: [300, 300] }[tipo], T = TIPOS[tipo].aberto ? 0 : PAREDE;
+    if (op.carros) med[0] = (op.justa ? VAGA.w * op.carros : GARAGEM_W[op.carros]) + T;
     if (op.w && op.h) { med[0] = r5(op.w + T); med[1] = r5(op.h + T); }
     const xs = new Set([BORDA]), ys = new Set([BORDA]);
     for (const c of n.comodos) { xs.add(c.x); xs.add(c.x + c.w); xs.add(c.x - med[0]); xs.add(c.x + c.w - med[0]); ys.add(c.y); ys.add(c.y + c.h); ys.add(c.y - med[1]); ys.add(c.y + c.h - med[1]); }
@@ -1285,21 +1319,25 @@ dialog::backdrop{background:#1d2b2880}
       if (!dentro(c, n.lote) || n.comodos.some(o => sobrepoe(o, c))) continue;
       const toque = n.comodos.reduce((s, o) => { const g = comum(o, c); return s + (g ? (g.b - g.a) * ((ACESSO[tipo] || LIGA.livre).includes(o.tipo) ? 3 : 1) : 0); }, 0);
       const fora = T && (x < lado || x + med[0] > L - lado || y < topo || y + med[1] > P - pe); // casa dentro do recuo
-      const rua = tipo === 'garagem' && y + med[1] > P - 30 && !n.comodos.some(o => o.y > y && o.x < x + med[0] && o.x + o.w > x); // o carro precisa chegar
+      const rua = (tipo === 'garagem' ? y + med[1] > P - 30 : tipo === 'garagemF') && !n.comodos.some(o => o.y > y && o.x < x + med[0] && o.x + o.w > x); // o carro precisa chegar
       bons.push({ c, fora, rua, v: toque - (fora ? 900 : 0) + (rua ? 900 : 0) + y / P }); // no empate, mais perto da rua
     }
     // Garagem sem lugar na rua: afasta a casa da rua só o que falta, sem entrar no recuo do fundo.
-    if (tipo === 'garagem' && !op.recuada && n.comodos.length && !bons.some(b => b.rua)) {
-      const falta = med[1] - (P - Math.max(...n.comodos.map(c => c.y + c.h))), folga = Math.min(...n.comodos.map(c => c.y - (aberto(c) ? rec.fundo : topo)));
-      const r = falta > 0 && falta <= folga && deslocar(n, 0, -falta), a = r && r.planta && adicionar(r.planta, tipo, { ...op, recuada: falta });
-      if (a && a.planta) return { ...a, recuada: falta };
+    // A aberta pode ficar sobre o recuo da frente; a fechada, só se a casa não puder recuar.
+    if (ehGaragem({ tipo }) && !op.recuada && n.comodos.length && !bons.some(b => b.rua && !b.fora)) {
+      const casa = n.comodos.filter(c => !aberto(c)), folga = Math.min(...n.comodos.map(c => c.y - (aberto(c) ? rec.fundo : topo)));
+      for (const cs of [casa, n.comodos]) {
+        const falta = cs.length ? med[1] + (T ? pe : 0) - (P - Math.max(...cs.map(c => c.y + c.h))) : 0;
+        const r = falta > 0 && falta <= folga && deslocar(n, 0, -falta), a = r && r.planta && adicionar(r.planta, tipo, { ...op, recuada: falta });
+        if (a && a.planta && a.livre) return { ...a, recuada: falta };
+      }
     }
     // Entre os lugares mais encostados, fica o que deixa a planta melhor: com acesso, janela e sem tapar a janela dos outros.
     let melhor = null;
     for (const b of bons.sort((a, b) => b.v - a.v).slice(0, 80)) {
       const an = analisar({ ...n, comodos: [...n.comodos, { ...b.c, nome: op.nome || TIPOS[tipo].nome, ...(op.janela === false ? { janela: false } : {}) }] });
       const v = an.nota - 40 * an.avisos.filter(a => a.nivel === 'erro').length + (b.rua ? 40 : 0) - (b.fora ? 30 : 0) + b.v / 50;
-      if (!melhor || v > melhor.v) melhor = { c: b.c, v };
+      if (!melhor || v > melhor.v) melhor = { c: b.c, v, livre: b.rua && !b.fora };
     }
     if (!melhor && op.carros === 1 && !op.justa) return adicionar(planta, tipo, { ...op, justa: true }); // sem lugar para 3 m, tenta o mínimo
     if (!melhor) return op.w && op.w !== op.h && !op.virado ? adicionar(planta, tipo, { ...op, w: op.h, h: op.w, virado: true }) : { erro: 'lote' };
@@ -1307,10 +1345,10 @@ dialog::backdrop{background:#1d2b2880}
     melhor.c.nome = op.nome || TIPOS[tipo].nome + (iguais ? ' ' + (iguais + 1) : '');
     if (tipo === 'extra' && op.janela === false) melhor.c.janela = false;
     n.comodos.push(melhor.c);
-    return { planta: n, id: melhor.c.id, virado: !!op.virado };
+    return { planta: n, id: melhor.c.id, virado: !!op.virado, livre: melhor.livre };
   }
 
-  const api = { VAGA, GARAGEM_W, vagas, EXTRAS, EXTRA_LADO, LIGA, PAREDE, JANELA_DIVISA, TIPOS, PADROES, PARTIDOS, gerar, gerarPassos, montar, analisar, custo, comPorta, coberto, mudarTerreno, moverParede, espelhar, deslocar, levar, quintal, vazia, faltando, adicionar, valida, comum, sobrepoe, areaInt, menorInt, aberto, copiar, chave, normalizar, r5 };
+  const api = { PORTAO, ehGaragem, VAGA, GARAGEM_W, vagas, EXTRAS, EXTRA_LADO, LIGA, PAREDE, JANELA_DIVISA, TIPOS, PADROES, PARTIDOS, gerar, gerarPassos, montar, analisar, custo, comPorta, coberto, mudarTerreno, moverParede, espelhar, deslocar, levar, quintal, vazia, faltando, adicionar, valida, comum, sobrepoe, areaInt, menorInt, aberto, copiar, chave, normalizar, r5 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.Motor = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -1368,6 +1406,11 @@ dialog::backdrop{background:#1d2b2880}
     for (const p of g.passagens) {
       s.push(vao(p, `fill="${p.modo === 'aberto' ? M.TIPOS[g.porId[p.b].tipo].cor : '#fbfcfa'}" pointer-events="none"`));
       if (p.modo === 'porta' && !mini) s.push('<g pointer-events="none">' + porta(p, g) + '</g>');
+    }
+    for (const p of g.passagens) if (p.modo === 'portao') { // folha fechada e, tracejado, o portão recolhido no teto
+      const v = p.eixo === 'v', d = p.lado === 'S' || p.lado === 'L' ? -1 : 1, f = p.pos + d * 200;
+      s.push(vao(p, `fill="#fbfcfa" stroke="${TINTA}" stroke-width="3.5" pointer-events="none"`));
+      if (!mini) s.push(`<path d="${v ? `M${p.pos},${p.ini}H${f}v${p.larg}H${p.pos}` : `M${p.ini},${p.pos}V${f}h${p.larg}V${p.pos}`}" fill="none" stroke="#5b6b67" stroke-width="2.5" stroke-dasharray="14 10" pointer-events="none"/>`);
     }
     for (const j of g.janelas) {
       s.push(vao(j, 'fill="#fff" stroke="#2f7fa8" stroke-width="3.5" pointer-events="none"'));
@@ -1569,6 +1612,10 @@ dialog::backdrop{background:#1d2b2880}
       const P = (ao, pe) => v ? [X(pe), Y(ao)] : [X(ao), Y(pe)], a = P(h, o.pos), b = P(h, o.pos + dir * l), c = P(q, o.pos), e = { stroke: TINTA, lw: .2 };
       p.poli([a, b], e); p.arco(a, b, c, e);
     }
+    for (const o of g.passagens) if (o.modo === 'portao') {
+      const v = o.eixo === 'v', f = o.pos + (o.lado === 'S' || o.lado === 'L' ? -200 : 200), Q = (ao, pe) => v ? [X(pe), Y(ao)] : [X(ao), Y(pe)];
+      vao(o, { fill: '#ffffff', stroke: TINTA, lw: .2 }); p.poli([Q(o.ini, o.pos), Q(o.ini, f), Q(o.ini + o.larg, f), Q(o.ini + o.larg, o.pos)], { stroke: SUAVE, lw: .15, dash: [1.2, .8] });
+    }
     for (const j of g.janelas) {
       vao(j, { fill: '#ffffff', stroke: AZUL, lw: .2 });
       p.poli(j.eixo === 'v' ? [[X(j.pos), Y(j.ini)], [X(j.pos), Y(j.ini + j.larg)]] : [[X(j.ini), Y(j.pos)], [X(j.ini + j.larg), Y(j.pos)]], { stroke: AZUL, lw: .2 });
@@ -1667,9 +1714,9 @@ dialog::backdrop{background:#1d2b2880}
       for (const r of planta.comodos) { const d = M.aberto(r) ? 0 : M.PAREDE; ls.push({ c: [r.nome, met(r.w - d), met(r.h - d), m2(M.areaInt(r))] }); }
       const tot = (t, v) => ls.push({ c: [t, '', '', v], op: { neg: true } });
       tot('Área útil', m2(a.util)); tot('Área fechada', m2(a.fechada)); tot('Áreas cobertas abertas', m2(a.coberta)); tot('Terreno', m2(L * P / 1e4)); tot('Ocupação', Math.round(a.ocupacao * 100) + '%');
-      tot('Portas', String(g.passagens.filter(q => q.modo === 'porta').length)); tot('Janelas', String(g.janelas.length));
+      tot('Portas', String(g.passagens.filter(q => q.modo === 'porta').length)); tot('Janelas', String(g.janelas.length)); const np = g.passagens.filter(q => q.modo === 'portao').length; if (np) tot('Portões', String(np));
       const y = tabela(p, x, 36, w, cols, ls, Math.min(6.2, 225 / ls.length));
-      quebrar('Área útil: soma das áreas livres dos cômodos fechados. Área fechada: inclui as paredes.', w, 7.5).forEach((t, i) => p.texto(x, y + 5 + i * 3.6, t, { tam: 7.5, cor: SUAVE }));
+      quebrar((g.fechados.some(r => r.tipo === 'garagemF') ? 'Área útil: soma das áreas livres dos cômodos fechados, sem a garagem.' : 'Área útil: soma das áreas livres dos cômodos fechados.') + ' Área fechada: inclui as paredes.', w, 7.5).forEach((t, i) => p.texto(x, y + 5 + i * 3.6, t, { tam: 7.5, cor: SUAVE }));
     }
 
     // 3. Custo, avisos e premissas
@@ -1796,6 +1843,12 @@ dialog::backdrop{background:#1d2b2880}
       const n = bloco('PORTA_' + Math.round(o.larg), b => { b.linha('0', 0, 0, 0, l); b.ent('ARC', '0', 'AcDbCircle', 10, 0, 20, 0, 30, 0, 40, num(l), 100, 'AcDbArc', 50, 0, 51, 90); });
       const ex = v ? [0, -s] : [s, 0], ey = v ? [dir, 0] : [0, -dir];
       D.por('ARQ-PORTA', n, X(v ? face : eixo), Y(v ? eixo : face), (Math.round(Math.atan2(ex[1], ex[0]) * 180 / Math.PI) + 360) % 360, ex[0] * ey[1] - ex[1] * ey[0] > 0 ? 1 : -1);
+    }
+    for (const o of g.passagens) if (o.modo === 'portao') { // na parede da rua: folha fechada e projeção do portão aberto
+      const l = X(o.larg), t = X(MEIA);
+      const n = bloco('PORTAO_' + Math.round(o.larg), b => { b.poli('0', [[0, -t], [l, -t], [l, t], [0, t]]); b.linha('0', 0, 0, l, 0); });
+      D.por('ARQ-PORTA', n, X(o.ini), Y(o.pos), 0);
+      ret('ARQ-COBERTURA', o.ini, o.pos - 200, o.larg, 200 - MEIA);
     }
     for (const j of g.janelas) {
       const l = X(j.larg), t = X(MEIA), v = j.eixo === 'v';
@@ -1965,7 +2018,7 @@ dialog::backdrop{background:#1d2b2880}
   function contexto(c, g) {
     const fora = M.aberto(c), R = fora ? { x0: c.x + 14, x1: c.x + c.w - 14, y0: c.y + 14, y1: c.y + c.h - 14 } : miolo(c), k = { c, R, W: R.x1 - R.x0, H: R.y1 - R.y0, vaos: { N: [], S: [], O: [], L: [] }, jan: { N: [], S: [], O: [], L: [] }, zonas: [], folhas: [], alvos: [], luz: [] };
     const ladoDe = o => o.eixo === 'h' ? (o.pos === c.y ? 'N' : 'S') : (o.pos === c.x ? 'O' : 'L'), ini = o => o.ini - (o.eixo === 'h' ? R.x0 : R.y0);
-    for (const p of g.passagens) if (p.a === c.id || p.b === c.id || p.serve === c.id) {
+    for (const p of g.passagens) if (p.modo !== 'portao' && (p.a === c.id || p.b === c.id || p.serve === c.id)) {
       const l = ladoDe(p), a = ini(p), b = a + p.larg, porta = p.modo === 'porta', gira = porta && p.para === c.id;
       if (p.larg < 60) continue;
       k.vaos[l].push([a, b]);
@@ -2070,13 +2123,14 @@ dialog::backdrop{background:#1d2b2880}
     return q.v.caixas.map(([a, b, c, d, z0, z1, cor, tipo]) => ({ tipo: tipo || 'movel', ...ret(k.R, q.lado, q.u + a, q.u + b, q.afast + c, q.afast + d), z0: z0 + 3, z1: z1 + 3, cor, topo: cor }));
   }
 
-  function carros(c, g) {
-    const n = Math.max(1, Math.floor(c.w / 250)), sai = [], w = 172, comp = Math.min(410, c.h - 30); if (comp < 360 || c.w < w + 40) return sai;
+  function carros(o, g) {
+    const fech = !M.aberto(o), r0 = miolo(o), c = fech ? { id: o.id, x: r0.x0, y: r0.y0, w: r0.x1 - r0.x0, h: r0.y1 - r0.y0 } : o, zonas = fech ? contexto(o, g).zonas : [];
+    const n = Math.max(1, Math.floor(c.w / 250)), sai = [], w = 172, comp = Math.min(fech ? 395 : 410, c.h - 30); if (comp < 360 || c.w < w + 40) return sai;
     const e = g.entrada, z = e ? (e.eixo === 'h' ? { x0: e.ini, x1: e.ini + e.larg, y0: e.pos - 90, y1: e.pos + 90 } : { x0: e.pos - 90, x1: e.pos + 90, y0: e.ini, y1: e.ini + e.larg }) : null;
     for (let i = 0; i < n; i++) {
       const m = c.x + c.w * (i + .5) / n, y1 = c.y + c.h - 15;
       for (const x0 of [m - w / 2, c.x + 14 + (c.w / n) * i, c.x + (c.w / n) * (i + 1) - w - 14]) {
-        const r = { x0, x1: x0 + w, y0: y1 - comp, y1 }; if (z && bate(r, z)) continue;
+        const r = { x0, x1: x0 + w, y0: y1 - comp, y1 }; if ((z && bate(r, z)) || zonas.some(q => bate(r, q))) continue;
         const b = (a, d, f, h, z0, z1, cor) => ({ tipo: 'movel', x0: x0 + a, x1: x0 + d, y0: r.y0 + f, y1: r.y0 + h, z0, z1, cor, topo: cor }), L = comp;
         sai.push({ comodo: c.id, tipo: 'carro', nome: 'carro', corpos: [r], livres: [], caixas: [b(0, w, 0, L, 28, 82, C.carro), b(12, w - 12, L * .22, L * .74, 82, 138, C.preto), b(16, w - 16, L * .27, L * .69, 138, 142, C.carro), ...[.1, .72].flatMap(f => [b(2, 22, L * f, L * f + 62, 1, 62, C.preto), b(w - 22, w - 2, L * f, L * f + 62, 1, 62, C.preto)])] });
         break;
@@ -2098,7 +2152,7 @@ dialog::backdrop{background:#1d2b2880}
       const s = postos.find(q => q.tipo === 'sofá'); // tapete na frente do sofá: só desenho
       if (s) { const fundo = s.lado === 'N' || s.lado === 'S' ? k.H : k.W, r = ret(k.R, s.lado, s.u + 10, s.u + s.v.l - 10, 95, Math.min(fundo - 45, 230)); if (r.x1 - r.x0 > 50 && r.y1 - r.y0 > 50 && !postos.some(q => q.corpos.some(o => bate(o, r)))) moveis.push({ comodo: c.id, tipo: 'tapete', nome: 'tapete', corpos: [], livres: [], caixas: [{ tipo: 'movel', ...r, z0: 3, z1: 4, cor: C.tapete, topo: C.tapete }] }); }
     }
-    for (const c of g.abertos) if (c.tipo === 'garagem') moveis.push(...carros(c, g));
+    for (const c of [...g.abertos, ...g.fechados]) if (M.ehGaragem(c)) moveis.push(...carros(c, g));
     return { moveis, faltam };
   }
 
@@ -2113,8 +2167,8 @@ dialog::backdrop{background:#1d2b2880}
 (function (raiz) {
   'use strict';
   const M = typeof module !== 'undefined' && module.exports ? require('./motor.js') : raiz.Motor;
-  const ALTURAS = { parede: 280, porta: 210, peitoril: 100, peitorilBanho: 150, corte: 120 }, MEIA = M.PAREDE / 2;
-  const COR = { parede: '#f3f1ea', topo: '#4c5a56', porta: '#a9764a', entrada: '#0b6b57', moldura: '#ffffff', vidro: '#9fd0e6', grama: '#b9cda5', calcada: '#d5d6d1', rua: '#8d9493', divisa: '#8f9c8b', pilar: '#e2e0d8', forro: '#faf9f5' };
+  const ALTURAS = { parede: 280, porta: 210, portao: 220, peitoril: 100, peitorilBanho: 150, corte: 120 }, MEIA = M.PAREDE / 2;
+  const COR = { parede: '#f3f1ea', topo: '#4c5a56', porta: '#a9764a', entrada: '#0b6b57', portao: '#d9dddb', friso: '#8f9a97', moldura: '#ffffff', vidro: '#9fd0e6', grama: '#b9cda5', calcada: '#d5d6d1', rua: '#8d9493', divisa: '#8f9c8b', pilar: '#e2e0d8', forro: '#faf9f5' };
 
   function volumes(planta, g, { cortada = false, moveis = null, forro = false } = {}) {
     const vs = [], H = ALTURAS.parede, teto = cortada ? ALTURAS.corte : Infinity, { L, P } = planta.lote;
@@ -2132,7 +2186,7 @@ dialog::backdrop{background:#1d2b2880}
     const linhas = {};
     const borda = (eixo, pos, a, b) => (linhas[eixo + pos] = linhas[eixo + pos] || { eixo, pos, t: [] }).t.push([a, b]);
     for (const r of g.fechados) { borda('h', r.y, r.x, r.x + r.w); borda('h', r.y + r.h, r.x, r.x + r.w); borda('v', r.x, r.y, r.y + r.h); borda('v', r.x + r.w, r.y, r.y + r.h); }
-    const vaos = [...g.passagens.map(p => ({ ...p, z0: 0, z1: p.modo === 'aberto' ? H : ALTURAS.porta })), ...g.janelas.map(j => ({ ...j, z0: j.alta ? ALTURAS.peitorilBanho : ALTURAS.peitoril, z1: ALTURAS.porta }))];
+    const vaos = [...g.passagens.map(p => ({ ...p, z0: 0, z1: p.modo === 'aberto' ? H : p.modo === 'portao' ? ALTURAS.portao : ALTURAS.porta })), ...g.janelas.map(j => ({ ...j, z0: j.alta ? ALTURAS.peitorilBanho : ALTURAS.peitoril, z1: ALTURAS.porta }))];
     for (const { eixo, pos, t } of Object.values(linhas)) {
       t.sort((a, b) => a[0] - b[0]);
       const juntos = []; for (const [a, b] of t) { const u = juntos[juntos.length - 1]; if (u && a <= u[1]) u[1] = Math.max(u[1], b); else juntos.push([a, b]); }
@@ -2157,6 +2211,10 @@ dialog::backdrop{background:#1d2b2880}
       const r = g.porId[p.para], dir = (p.eixo === 'v' ? r.x : r.y) >= p.pos ? 1 : -1, h = p.inv ? p.ini + p.larg - 4 : p.ini, f = p.pos + dir * p.larg;
       naLinha('folha', p.eixo, h, h + 4, Math.min(p.pos, f), Math.max(p.pos, f), 3, ALTURAS.porta - 2, p.k === 'entrada' ? COR.entrada : COR.porta);
     }
+    for (const p of g.passagens) if (p.modo === 'portao') for (let z = 2; z < ALTURAS.portao - 2; z += 44) { // portão seccional fechado, em faixas
+      const z1 = Math.min(z + 42, ALTURAS.portao - 2); naLinha('portao', p.eixo, p.ini, p.ini + p.larg, p.pos - 3, p.pos + 3, z, z1, COR.portao);
+      naLinha('portao', p.eixo, p.ini, p.ini + p.larg, p.pos - 2, p.pos + 2, z1, Math.min(z1 + 2, ALTURAS.portao), COR.friso);
+    }
     // Garagem e varanda: pilares e vigas, sem laje para não tapar a vista.
     for (const c of g.abertos) if (M.coberto(c)) {
       const x1 = c.x + c.w, y1 = c.y + c.h, e = 12;
@@ -2174,7 +2232,7 @@ dialog::backdrop{background:#1d2b2880}
   const RAIO = 20, OLHO = 158;
   // Tudo que barra quem anda: paredes, folhas de porta, pilares e móveis. Verga e tapete não barram.
   function obstaculos(vs, moveis) {
-    const o = vs.filter(v => ['parede', 'folha', 'pilar', 'divisa'].includes(v.tipo) && v.z0 < 150).map(({ x0, x1, y0, y1 }) => ({ x0, x1, y0, y1 }));
+    const o = vs.filter(v => ['parede', 'folha', 'portao', 'pilar', 'divisa'].includes(v.tipo) && v.z0 < 150).map(({ x0, x1, y0, y1 }) => ({ x0, x1, y0, y1 }));
     for (const m of moveis || []) o.push(...m.corpos);
     return o;
   }
@@ -2490,6 +2548,7 @@ precision mediump float; void main(){}`;
   function obraDe(planta, { nome = '', blocoExt = 'ceramico', blocoInt = 'ceramico' } = {}) {
     const g = M.montar(planta), w = paredes(planta, g), alt = txt(ALTURAS.parede), ve = [], vi = [];
     for (const p of g.passagens) if (p.modo === 'porta') (p.b ? vi : ve).push([p.larg, ALTURAS.porta, 'porta']);
+    for (const p of g.passagens) if (p.modo === 'portao') ve.push([p.larg, ALTURAS.portao, 'porta']); // a calculadora só conhece porta e janela
     for (const j of g.janelas) ve.push([j.larg, ALTURAS.porta - (j.alta ? ALTURAS.peitorilBanho : ALTURAS.peitoril), 'janela']);
     const grupo = (n, bloco, reboco, comps, vs) => ({ nome: n, bloco, reboco, listas: { paredes: comps.sort((a, b) => b - a).map(c => [txt(c), alt]), vaos: vaos(vs), concreto: [] } });
     const grupos = [grupo('Paredes externas', blocoExt, 'ie', w.externas, ve)];
@@ -2536,7 +2595,7 @@ precision mediump float; void main(){}`;
   function ajustesDe(a) {
     exigir(a && typeof a === 'object' && !Array.isArray(a)); const s = {}, ks = Object.keys(a); exigir(ks.length <= 300);
     for (const k of ks) {
-      exigir(/^(entrada|p:[a-z]+\d+\|[a-z]+\d+|f:[a-z]+\d+\|[a-z]+\d+|j:[a-z]+\d+:[A-Z])$/.test(k)); const v = a[k], n = {}; exigir(v && typeof v === 'object');
+      exigir(/^(entrada|p:[a-z]+\d+\|[a-z]+\d+|f:[a-z]+\d+\|[a-z]+\d+|j:[a-z]+\d+:[A-Z]|g:[a-z]+\d+)$/.test(k)); const v = a[k], n = {}; exigir(v && typeof v === 'object');
       if (v.modo !== undefined) n.modo = um(v.modo, ['porta', 'aberto', 'nenhuma', 'sim']);
       if (v.t !== undefined) n.t = num(v.t, 0, 1);
       if (v.inv !== undefined) n.inv = !!v.inv;
@@ -2723,7 +2782,7 @@ precision mediump float; void main(){}`;
   const NOTAS = { privacidade: 'Privacidade', circulacao: 'Circulação', ventilacao: 'Ventilação', dimensoes: 'Medidas', economia: 'Economia' };
 
   const contas = { quartos: 3, suites: 1, banhos: 1, vagas: 1 };
-  const CONTAS = [['quartos', 'Quartos, contando as suítes', 1, 5], ['suites', 'Suítes', 0, 5], ['banhos', 'Banheiros fora da suíte', 0, 3], ['vagas', 'Garagem coberta, em carros', 0, 3]];
+  const CONTAS = [['quartos', 'Quartos, contando as suítes', 1, 5], ['suites', 'Suítes', 0, 5], ['banhos', 'Banheiros fora da suíte', 0, 3], ['vagas', 'Garagem, em carros', 0, 3]];
   let semente = 1, opcoes = [], pedido = null, planta = null, uf = 'BR', porM2 = window.Custos.achar('BR').valor, sel = null, feitos = [], desfeitos = [], arrasto = null, analise = null, opcaoAtual = 0, obraId = window.Obra.novoId(), gerando = false;
 
   /* ---------- geral ---------- */
@@ -2772,8 +2831,11 @@ precision mediump float; void main(){}`;
       const max = k === 'suites' ? contas.quartos : b, min = k === 'banhos' && contas.suites < contas.quartos ? 1 : a;
       contas[k] = Math.max(min, Math.min(max, contas[k]));
       return `<div class="conta"><span id="c-${k}">${n}</span><div role="group" aria-labelledby="c-${k}"><button type="button" data-k="${k}" data-d="-1" aria-label="Menos: ${n}" ${contas[k] <= min ? 'disabled' : ''}>−</button><output>${contas[k]}</output><button type="button" data-k="${k}" data-d="1" aria-label="Mais: ${n}" ${contas[k] >= max ? 'disabled' : ''}>+</button></div></div>`;
-    }).join('') + `<p class="nota">${contas.vagas ? `Garagem de ${tamGaragem(contas.vagas)}, na frente da casa.` : 'Sem garagem coberta.'}</p>`;
+    }).join('');
+    $('#tipoGaragem').hidden = !contas.vagas;
+    if (contas.vagas) $('#notaGaragem').textContent = $('#form').elements.garagem.value === 'fechada' ? `${tamGaragem(contas.vagas)} por dentro, com portão para a rua e porta para a casa. Fica atrás do recuo da frente e pede um terreno maior.` : `${tamGaragem(contas.vagas)}, na frente da casa, com pilares e sem paredes.`;
   }
+  $('#tipoGaragem').onchange = pintarContas;
   $('#contas').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     contas[b.dataset.k] += +b.dataset.d; pintarContas();
@@ -2809,7 +2871,7 @@ precision mediump float; void main(){}`;
 
   function lerForm() {
     const f = $('#form'), p = { ...contas, extras: proprios.map(e => ({ ...e })) };
-    for (const k of ['posicao', 'fundoCasa', 'padrao', 'circulacao']) p[k] = f.elements[k].value;
+    for (const k of ['posicao', 'fundoCasa', 'padrao', 'circulacao', 'garagem']) p[k] = f.elements[k].value;
     for (const k of ['cozinhaAberta', 'jantar', 'lavanderia', 'escritorio', 'varanda', 'gourmet', 'mcmv']) p[k] = f.elements[k].checked;
     for (const k of ['frente', 'fundo', 'recuoFrente', 'recuoLado', 'recuoFundo']) p[k] = f.elements[k].valueAsNumber;
     return p;
@@ -2824,6 +2886,7 @@ precision mediump float; void main(){}`;
   // Quando nada cabe, testa mudanças simples e só sugere as que funcionam.
   async function sugerir(p) {
     const ideias = [];
+    if (p.vagas && p.garagem === 'fechada') ideias.push(['Garagem aberta, só coberta', { garagem: 'aberta' }]);
     if (p.gourmet) ideias.push(['Tirar a área gourmet', { gourmet: false }]);
     if (p.fundoCasa !== 'livre') ideias.push(['Aceitar qualquer fundo', { fundoCasa: 'livre' }]);
     if (p.varanda) ideias.push(['Tirar a varanda', { varanda: false }]);
@@ -2966,14 +3029,14 @@ precision mediump float; void main(){}`;
     const ab = [...g.passagens, ...g.janelas].find(p => p.k === sel);
     if (!c && !ab) { sel = null; pintarLugar(el); return; }
     if (ab) {
-      const jan = ab.k.startsWith('j:'), ent = ab.k === 'entrada', fora = ab.k.startsWith('f:'), nome = jan ? 'Janela: ' + g.porId[ab.comodo].nome : ent ? 'Porta de entrada' : fora ? `${g.porId[ab.a].nome} e ${g.porId[ab.serve].nome}` : `${g.porId[ab.a].nome} e ${g.porId[ab.b].nome}`;
-      const largs = jan ? [60, 80, 100, 120, 150, 180, 200, 240] : ent ? null : [70, 80, 90];
+      const jan = ab.k.startsWith('j:'), ent = ab.k === 'entrada', portao = ab.modo === 'portao', fora = ab.k.startsWith('f:'), nome = jan ? 'Janela: ' + g.porId[ab.comodo].nome : ent ? 'Porta de entrada' : portao ? 'Portão: ' + g.porId[ab.a].nome : fora ? `${g.porId[ab.a].nome} e ${g.porId[ab.serve].nome}` : `${g.porId[ab.a].nome} e ${g.porId[ab.b].nome}`;
+      const largs = portao ? [220, 240, 250, 280, 300, 350, 400, 450, 500, 600, 700].filter(l => l <= ab.seg.b - ab.seg.a - 2 * M.PAREDE - 10) : jan ? [60, 80, 100, 120, 150, 180, 200, 240] : ent ? null : [70, 80, 90];
       const opL = largs && [...new Set([...largs, Math.round(ab.larg)])].sort((a, b) => a - b);
       el.innerHTML = `<div class="painel"><div class="cabp"><h2>${esc(nome)}</h2><button type="button" data-a="fechar">Fechar</button></div>
-        ${jan || ent || fora ? '' : `<label>Ligação<select id="pModo"><option value="porta">Porta</option><option value="aberto">Vão aberto</option><option value="nenhuma">Parede fechada</option></select></label>`}
+        ${jan || ent || fora || portao ? '' : `<label>Ligação<select id="pModo"><option value="porta">Porta</option><option value="aberto">Vão aberto</option><option value="nenhuma">Parede fechada</option></select></label>`}
         ${ab.modo === 'aberto' ? '' : `<label>Posição na parede<input id="pT" type="range" min="0" max="1" step="0.02" value="${ab.t}"></label>`}
         ${opL && ab.modo !== 'aberto' ? `<label>Largura<select id="pL">${opL.map(l => `<option value="${l}" ${l === Math.round(ab.larg) ? 'selected' : ''}>${D.met(l)} m</option>`).join('')}</select></label>` : ''}
-        <div class="bts">${!jan && ab.modo !== 'aberto' ? '<button type="button" data-a="inverter">Inverter abertura</button>' : ''}${jan ? '<button type="button" class="perigo" data-a="tirarJ">Tirar janela</button>' : fora ? '<button type="button" class="perigo" data-a="tirarJ">Tirar porta</button>' : ''}</div></div>`;
+        <div class="bts">${ab.modo === 'porta' ? '<button type="button" data-a="inverter">Inverter abertura</button>' : ''}${jan ? '<button type="button" class="perigo" data-a="tirarJ">Tirar janela</button>' : portao ? '<button type="button" class="perigo" data-a="tirarJ">Tirar portão</button>' : fora ? '<button type="button" class="perigo" data-a="tirarJ">Tirar porta</button>' : ''}</div></div>`;
       if ($('#pModo')) { $('#pModo').value = ab.modo; $('#pModo').onchange = e => ajustar(ab.k, { modo: e.target.value }); }
       if ($('#pT')) $('#pT').onchange = e => ajustar(ab.k, { t: +e.target.value });
       if ($('#pL')) $('#pL').onchange = e => ajustar(ab.k, { larg: +e.target.value });
@@ -2987,7 +3050,8 @@ precision mediump float; void main(){}`;
     el.innerHTML = `<div class="painel"><div class="cabp"><h2>${esc(c.nome)}</h2><button type="button" data-a="fechar">Fechar</button></div>
       <div class="linha"><label>Nome<input id="pNome" type="text" maxlength="24" value="${esc(c.nome)}"></label><label>Tipo<select id="pTipo">${troca.map(t => `<option value="${t}" ${t === c.tipo ? 'selected' : ''}>${M.TIPOS[t].nome}</option>`).join('')}</select></label></div>
       <div class="linha"><label>Largura interna (m)<input id="pW" type="number" step="0.05" min="0.75" value="${vale((c.w - T) / 100)}"></label><label>Comprimento interno (m)<input id="pH" type="number" step="0.05" min="0.75" value="${vale((c.h - T) / 100)}"></label></div>
-      ${c.tipo === 'garagem' ? `<p class="nota">${M.vagas(c) ? 'Cabe' + (M.vagas(c) > 1 ? 'm ' : ' ') + nCarros(M.vagas(c)) : 'Não cabe um carro com folga'}. Mínimo usado: ${D.met(M.VAGA.w)} × ${D.met(M.VAGA.h)} m por carro, com o comprimento no sentido da rua. Confirme na prefeitura.</p>` : ''}
+      ${M.ehGaragem(c) ? `<p class="nota">${M.vagas(c) ? 'Cabe' + (M.vagas(c) > 1 ? 'm ' : ' ') + nCarros(M.vagas(c)) : 'Não cabe um carro com folga'}. Mínimo usado: ${D.met(M.VAGA.w)} × ${D.met(M.VAGA.h)} m por carro, com o comprimento no sentido da rua. Confirme na prefeitura.</p>` : ''}
+      ${c.tipo === 'garagemF' && !g.passagens.some(p => p.k === 'g:' + c.id) ? '<div class="bts"><button type="button" data-a="portao">Colocar portão</button></div>' : ''}
       ${viz.length ? '<h3>Ligação com os vizinhos</h3>' + viz.map(({ o }) => { const p = g.passagens.find(p => p.k === M.chave(c.id, o.id)), m = p ? p.modo : 'nenhuma'; return `<label class="par"><span>${esc(o.nome)}</span><select data-viz="${o.id}">${[['nenhuma', 'Parede'], ['porta', 'Porta'], ['aberto', 'Vão aberto']].map(([v, n]) => `<option value="${v}" ${v === m ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`; }).join('') : ''}
       ${casas.length ? '<h3>Porta para a casa</h3>' + casas.map(o => `<label class="marca-j"><input type="checkbox" data-fora="${o.id}" ${g.passagens.some(p => p.a === o.id && p.serve === c.id) ? 'checked' : ''}>${esc(o.nome)}</label>`).join('') : ''}
       ${fech ? '<h3>Janelas</h3>' + (c.tipo === 'extra' ? `<label class="marca-j"><input type="checkbox" id="pPrecisa" ${c.janela === false ? '' : 'checked'}>Precisa de janela</label>` : '') + (lados.length ? lados.map(l => `<label class="marca-j"><input type="checkbox" data-jan="${l}" ${g.janelas.some(j => j.comodo === c.id && j.lado === l) ? 'checked' : ''}>${LADOS[l]}</label>`).join('') : '<p class="nota">Nenhuma parede fica a 1,50 m ou mais da divisa.</p>') : ''}
@@ -3047,6 +3111,7 @@ precision mediump float; void main(){}`;
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
     if (a === 'fechar') { sel = null; pintar(); }
     if (a === 'inverter') { const p = analise.montada.passagens.find(p => p.k === sel); ajustar(sel, { inv: !p.inv }); }
+    if (a === 'portao') { ajustar('g:' + sel, { modo: 'sim' }); if (!analise.montada.passagens.some(p => p.k === 'g:' + sel)) avisar('Não há parede livre no lado da rua para o portão.'); }
     if (a === 'tirarJ') { const k = sel; sel = null; ajustar(k, { modo: 'nenhuma' }); }
     if (a === 'excluir') excluir();
   };
@@ -3120,14 +3185,14 @@ precision mediump float; void main(){}`;
   $('#desfazer').onclick = () => voltar(feitos, desfeitos);
   $('#refazer').onclick = () => voltar(desfeitos, feitos);
   $('#espelhar').onclick = () => { if (sel && !comodo(sel)) sel = null; mudar(M.espelhar(planta)); };
-  $('#adicionar').innerHTML = '<option value="">+ Adicionar cômodo</option><option value="proprio">Criar com nome e medida…</option>' + Object.keys(M.TIPOS).filter(t => t !== 'extra' && t !== 'coberto').map(t => t === 'garagem' ? [1, 2, 3].map(n => `<option value="garagem" data-carros="${n}">Garagem, ${nCarros(n)} (${tamGaragem(n)})</option>`).join('') : `<option value="${t}">${M.TIPOS[t].nome}</option>`).join('');
+  $('#adicionar').innerHTML = '<option value="">+ Adicionar cômodo</option><option value="proprio">Criar com nome e medida…</option>' + Object.keys(M.TIPOS).filter(t => t !== 'extra' && t !== 'coberto').map(t => M.ehGaragem({ tipo: t }) ? [1, 2, 3].map(n => `<option value="${t}" data-carros="${n}">Garagem ${t === 'garagem' ? 'aberta' : 'fechada'}, ${nCarros(n)} (${tamGaragem(n)})</option>`).join('') : `<option value="${t}">${M.TIPOS[t].nome}</option>`).join('');
   $('#adicionar').onchange = e => {
     const t = e.target.value, carros = +e.target.selectedOptions[0].dataset.carros || 0; e.target.value = ''; if (!t) return;
     if (t === 'proprio') return criarComodo('editor');
     const r = M.adicionar(planta, t, carros ? { carros } : {}); if (r.erro) return avisar(carros ? `Não há espaço livre no terreno para uma garagem de ${nCarros(carros)}.` : 'Não há espaço livre no terreno para esse cômodo.');
     const longe = carros && M.analisar(r.planta).avisos.some(a => a.id === r.id && a.titulo.startsWith('Carro não chega'));
-    const novo = r.planta.comodos.find(c => c.id === r.id);
-    sel = r.id; mudar(r.planta, 'Adicionado: ' + M.TIPOS[t].nome + (carros ? `, ${D.met(novo.w)} × ${D.met(novo.h)} m` : '') + (r.recuada ? `. A casa recuou ${D.met(r.recuada)} m para ela caber na frente` : '') + (longe ? '. Não há espaço livre na frente: o carro não chega aqui. Afaste a casa da rua ou diminua um cômodo.' : '. Arraste para mudar de lugar.'));
+    const novo = r.planta.comodos.find(c => c.id === r.id), eg = M.aberto(novo) ? 0 : M.PAREDE;
+    sel = r.id; mudar(r.planta, 'Adicionado: ' + M.TIPOS[t].nome + (carros ? `, ${D.met(novo.w - eg)} × ${D.met(novo.h - eg)} m` : '') + (r.recuada ? `. A casa recuou ${D.met(r.recuada)} m para ela caber na frente` : '') + (longe ? '. Não há espaço livre na frente: o carro não chega aqui. Afaste a casa da rua ou diminua um cômodo.' : '. Arraste para mudar de lugar.'));
   };
   document.addEventListener('keydown', e => {
     if ($('#editor').hidden || /INPUT|SELECT/.test(e.target.tagName)) return;
@@ -3222,7 +3287,8 @@ precision mediump float; void main(){}`;
     if (!planta.comodos.some(c => !M.aberto(c))) return avisar('Adicione um cômodo antes de enviar.');
     const w = O.paredes(planta, analise.montada), g = analise.montada, m = l => (l.reduce((s, c) => s + c, 0) / 100).toFixed(1).replace('.', ',') + ' m';
     const portas = g.passagens.filter(p => p.modo === 'porta').length, n = (q, um, mais) => q + ' ' + (q === 1 ? um : mais);
-    $('#resCalc').textContent = `Vão ${m(w.externas)} de paredes externas, ${m(w.internas)} de internas, ${n(portas, 'porta', 'portas')} e ${n(g.janelas.length, 'janela', 'janelas')}. Altura das paredes: 2,80 m.`;
+    const temPortao = g.passagens.some(p => p.modo === 'portao') ? ' O portão da garagem vai na lista como porta.' : '';
+    $('#resCalc').textContent = `Vão ${m(w.externas)} de paredes externas, ${m(w.internas)} de internas, ${n(portas, 'porta', 'portas')} e ${n(g.janelas.length, 'janela', 'janelas')}. Altura das paredes: 2,80 m.${temPortao}`;
     fCalc.nome.value = dadosCalc.nome || nomeAtual || planta.titulo || ''; fCalc.blocoExt.value = dadosCalc.blocoExt; fCalc.blocoInt.value = dadosCalc.blocoInt;
     $('#dlgCalc').showModal();
   };
