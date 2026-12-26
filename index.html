@@ -42,6 +42,7 @@ input[type=number],input[type=text]{width:100%;min-height:44px;border:1px solid 
 input[type=range]{width:100%;accent-color:var(--verde);min-height:36px}
 .sub{color:var(--suave);margin-top:8px;max-width:62ch}
 .nota{color:var(--suave);font-size:.875rem;margin-top:8px}
+.cidade{display:block;margin-top:16px}#cidade{margin-top:4px;width:100%}#zonasCidade button{min-height:44px}#zonasCidade button[aria-pressed=true]{background:var(--verde2);border-color:var(--verde);box-shadow:inset 0 0 0 1px var(--verde);font-weight:600}#zonasCidade{margin-top:8px}#recuos .bts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .nota.falta{color:var(--erro);font-weight:600}.nota:empty{display:none}
 .oculto{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 section.faixa{padding-block:28px}
@@ -206,14 +207,20 @@ dialog::backdrop{background:#1d2b2880}
           <label><input type="radio" name="fundoCasa" value="quintal"><span>Quintal de 4 m ou mais</span></label>
           <label><input type="radio" name="fundoCasa" value="colada"><span>Casa no muro do fundo</span></label>
         </div>
-        <details>
-          <summary>Recuos da prefeitura</summary>
+        <label class="cidade" for="cidade">Cidade do terreno, para sugerir os recuos</label>
+        <input type="text" id="cidade" list="listaCidades" maxlength="60" autocomplete="off" placeholder="Digite a cidade" aria-describedby="notaCidade">
+        <datalist id="listaCidades"></datalist>
+        <div id="zonasCidade" class="escolha" role="group" aria-label="Zona do terreno" hidden></div>
+        <p class="nota" id="notaCidade" role="status"></p>
+        <details id="recuos">
+          <summary>Recuos: <span id="resumoRecuos"></span></summary>
           <div class="linha tres">
             <label>Frente (m)<input name="recuoFrente" type="number" inputmode="decimal" min="0" max="15" step="0.05" value="4"></label>
             <label>Lados (m)<input name="recuoLado" type="number" inputmode="decimal" min="0" max="10" step="0.05" value="1.5"></label>
             <label>Fundo (m)<input name="recuoFundo" type="number" inputmode="decimal" min="0" max="30" step="0.05" value="1.5"></label>
           </div>
-          <p class="nota">Cada cidade define os seus. Confirme antes de usar a planta.</p>
+          <p class="nota">Cada cidade define os seus. Confirme na prefeitura antes de usar a planta.</p>
+          <div class="bts"><button type="button" id="guardarCidade" hidden></button><button type="button" id="recuoPadrao">Voltar ao padrão</button><button type="button" id="apagarCidade" hidden></button></div>
         </details>
       </fieldset>
 
@@ -1546,6 +1553,55 @@ dialog::backdrop{background:#1d2b2880}
   const api = { MES, LISTA, mes, achar, emReais, origem, FORA };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.Custos = api;
 })(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+// Recuos por cidade, para preencher o formulário. Só entra cidade com valor lido na própria lei ou decreto (conferidos em CONFERIDO).
+// Para incluir uma: nome, UF, zonas [nome, frente, lados, fundo em metros], lei, link e o que mais importa saber.
+(function (raiz) {
+  'use strict';
+  const PADRAO = { frente: 4, lado: 1.5, fundo: 1.5 }, CONFERIDO = '2026-12-26';
+  const SEM_JANELA = 'Parede sem janela pode encostar nas divisas dos lados e do fundo.';
+  const LISTA = [
+    { nome: 'Curitiba', uf: 'PR', lei: 'Decreto 2.397/2023, art. 39', link: 'https://mid.curitiba.pr.gov.br/2024/00427509.pdf',
+      zonas: [['Valor geral', 5, 1.5, 1.5]], nota: 'Os 5 m são o ponto de partida da tabela para lotes de esquina. O quadro da sua zona pode pedir outro valor. O 1,50 m dos lados e do fundo vale para paredes com janela.' },
+    { nome: 'Dois Vizinhos', uf: 'PR', lei: 'Lei 2.570/2021', link: 'https://doisvizinhos.pr.gov.br/uploads/5378/anexos/ato_25241.pdf',
+      zonas: [['ZR 1', 5, 1.5, 1.5], ['ZR 2', 3, 1.5, 1.5]], nota: SEM_JANELA },
+    { nome: 'Extremoz', uf: 'RN', lei: 'Lei Complementar 1.401/2026, Anexo II, Quadro 02', link: 'https://extremoz.rn.gov.br/wp-content/uploads/2026/04/Lei-1401_2026_Republicacao_Dispoe-sobre-o-Plano-Diretor-do-Municipio-de-Extremoz-1.pdf',
+      zonas: [['Urbana e expansão', 3, 1.5, 1.5], ['Rural', 5, 1.5, 1.5], ['Turísticas 1 a 6', 5, 5, 1.5]], nota: 'Turísticas: Redinha Nova, Santa Rita, Barra do Rio, Graçandu, Pitangui e Lagoa de Extremoz. Valores para o térreo. As outras áreas especiais têm recuos próprios.' },
+    { nome: 'Londrina', uf: 'PR', lei: 'Lei 13.905/2024, Anexo II', link: 'https://portal.londrina.pr.gov.br/images/stories/jornalOficial/Jornal-5380-Extra-Assinado.pdf',
+      zonas: [['ZR-1, ZR-2 e ZR-3', 5, 1.5, 1.5]], nota: SEM_JANELA },
+    { nome: 'Medianeira', uf: 'PR', lei: 'Lei 1.107/2022, Anexo 6, com a Lei 1.386/2025', link: 'https://planodiretor.medianeira.pr.gov.br/plano-diretor-vigente/lei-1107-2022-uso-e-ocupacao-do-solo/',
+      zonas: [['ZBD e ZRE', 4, 1.5, 1.5]], nota: SEM_JANELA + ' Em ruas marcadas no Anexo 7 da lei, casas podem ser dispensadas do recuo da frente.' },
+    { nome: 'Mossoró', uf: 'RN', lei: 'Lei Complementar 241/2026, Anexo II', link: 'https://dom.mossoro.rn.gov.br/dom/publicacao/1861',
+      zonas: [['ZGOU, ZAU e ZETI', 3, 1.5, 1.5], ['ZIC', 1.5, 1.5, 1.5]], nota: 'Valores para casa de uma família. Nos lados e no fundo, a lei aceita 0 ou 1,50 m; o 1,50 m vale para paredes com janela.' },
+    { nome: 'Natal', uf: 'RN', lei: 'Lei Complementar 208/2022, Anexo II, Quadro 2', link: 'https://natal.rn.gov.br/media/semurb/legislacao/PLANODIRETOR_POSCODIGODEOBRAS.pdf',
+      zonas: [['Zonas adensáveis', 3, 1.5, 1.5]], nota: 'No térreo, a lei não obriga recuo dos lados nem do fundo; o 1,50 m vale para paredes com janela. As Zonas de Proteção Ambiental têm regra própria.' },
+    { nome: 'Palmeira', uf: 'PR', lei: 'Lei Complementar 23/2022, Anexo IV', link: 'https://palmeira.pr.gov.br/wp-content/uploads/2022/06/ANEXOS-LC-23.2022.pdf',
+      zonas: [['ZR 1', 5, 1.5, 1.5], ['ZR 2 e ZR 3', 3, 1.5, 1.5]], nota: SEM_JANELA },
+    { nome: 'Rio das Ostras', uf: 'RJ', lei: 'Lei Complementar 27/2011, art. 46', link: 'https://www.riodasostras.rj.gov.br/wp-content/uploads/2024/03/lc-27_2011_consolidada.pdf',
+      zonas: [['Zonas residenciais', 3, 1.5, 1.5]], nota: 'Construir na divisa é permitido só em parte dela; veja o art. 46.' },
+    { nome: 'São Paulo', uf: 'SP', lei: 'Lei 16.402/2016, art. 66 e Quadro 3', link: 'https://www.saopaulo.sp.leg.br/iah/fulltext/leis/L16402.pdf',
+      zonas: [['ZM e ZC', 5, 1.5, 1.5]], nota: 'Até 10 m de altura, a lei dispensa o recuo dos lados e do fundo; o 1,50 m vale para paredes com janela. A lei teve mudanças depois de 2016.' },
+    { nome: 'Tibau do Sul', uf: 'RN', lei: 'Lei Complementar 6/2008, art. 87 e Anexo 2, Quadro 3', link: 'https://www.tibaudosul.rn.leg.br/processo-legislativo-1/leis-municipais/leis-complementares/lei-complementar-no-006-de-30-de-dezembro-de-2008',
+      zonas: [['Regra geral', 3, 2, 2]], nota: 'Inclui Pipa. O centro de Pipa, a sede e outras áreas especiais têm quadros próprios. A lei é de 2008; veja se houve mudança.' }
+  ];
+  const simples = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const rotulo = c => c.uf ? `${c.nome} - ${c.uf}` : c.nome;
+  // Aceita "sao paulo", "São Paulo - SP" ou "São Paulo/SP". As cidades guardadas pela pessoa vêm antes das da lista.
+  function buscar(texto, minhas = []) {
+    const t = simples(texto); if (!t) return null;
+    const c = [...minhas, ...LISTA].find(c => simples(rotulo(c)) === t || simples(c.nome) === t);
+    return c && minhas.find(m => simples(m.nome) === simples(rotulo(c))) || c || null; // "Medianeira" também acha a "Medianeira - PR" guardada
+  }
+  // Lê o que a pessoa guardou e descarta o que não servir.
+  function limpar(lista) {
+    const n = (v, max) => typeof v === 'number' && v >= 0 && v <= max;
+    return (Array.isArray(lista) ? lista : []).filter(c => c && typeof c.nome === 'string' && simples(c.nome) && Array.isArray(c.zonas) && c.zonas.length === 1 && Array.isArray(c.zonas[0]) && n(c.zonas[0][1], 15) && n(c.zonas[0][2], 10) && n(c.zonas[0][3], 30))
+      .slice(0, 100).map(c => ({ nome: c.nome.trim().slice(0, 60), minha: true, zonas: [['', c.zonas[0][1], c.zonas[0][2], c.zonas[0][3]]] }));
+  }
+  const api = { PADRAO, CONFERIDO, LISTA, buscar, limpar, rotulo, simples };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.Recuos = api;
+})(typeof self !== 'undefined' ? self : this);
 </script>
 <script>
 /* Gera o PDF da planta, em vetor e em escala. Sem dependências; roda no navegador e no Node.
@@ -2924,6 +2980,48 @@ precision mediump float; void main(){}`;
     (mesmo.disabled ? $(`#contas [data-k=${b.dataset.k}]:not(:disabled)`) : mesmo)?.focus();
   };
 
+  /* recuos: a cidade digitada preenche; o que ela não tiver, a pessoa preenche e guarda neste aparelho */
+  const R = window.Recuos, CIDADES = 'gerador-de-plantas-recuos', CAMPOS = ['recuoFrente', 'recuoLado', 'recuoFundo'];
+  const lerCidades = () => { try { return R.limpar(JSON.parse(localStorage.getItem(CIDADES))); } catch (e) { return []; } };
+  const gravarCidades = l => { try { localStorage.setItem(CIDADES, JSON.stringify(l)); return true; } catch (e) { avisar('Não consegui guardar neste aparelho.'); return false; } };
+  let cidade = null, zona = 0, daCidade = false; // daCidade: os recuos da tela vieram da cidade e ninguém mexeu neles
+  const recuosDaTela = () => CAMPOS.map(k => $('#form').elements[k].valueAsNumber);
+  function porRecuos(v) { CAMPOS.forEach((k, i) => { $('#form').elements[k].value = v[i]; }); marcarMinimo(); }
+  function pintarRecuos() {
+    const v = recuosDaTela(), nome = $('#cidade').value.trim(), igual = cidade && cidade.zonas[zona].slice(1).every((x, i) => x === v[i]), ok = v.every(x => x >= 0);
+    $('#resumoRecuos').textContent = ok ? `frente ${metros(v[0] * 100)}, lados ${metros(v[1] * 100)}, fundo ${metros(v[2] * 100)}` : 'confira os valores';
+    const z = $('#zonasCidade'); z.hidden = !cidade || cidade.zonas.length < 2;
+    z.innerHTML = z.hidden ? '' : cidade.zonas.map((x, i) => `<button type="button" data-zona="${i}" aria-pressed="${i === zona}">${esc(x[0])}</button>`).join('');
+    $('#guardarCidade').hidden = !nome || igual || !ok; $('#guardarCidade').textContent = 'Guardar para ' + (cidade ? R.rotulo(cidade) : nome);
+    $('#apagarCidade').hidden = !cidade || !cidade.minha; $('#apagarCidade').textContent = 'Apagar os meus valores' + (cidade ? ' de ' + cidade.nome : '');
+    const n = $('#notaCidade');
+    if (!nome) n.textContent = '';
+    else if (!cidade) n.textContent = `Ainda não tenho os recuos de ${nome}. Abra “Recuos”, preencha com os da prefeitura e guarde para as próximas vezes.`;
+    else if (cidade.minha) n.textContent = igual ? 'Recuos que você guardou neste aparelho.' : 'Você mudou os recuos que tinha guardado.';
+    else n.innerHTML = `${igual ? 'Recuos de ' + esc(cidade.zonas[zona][0]) + ', ' : 'Você mudou os recuos. A sugestão veio de '}<a href="${esc(cidade.link)}" target="_blank" rel="noopener">${esc(cidade.lei)}</a>. ${esc(cidade.nota)} Confirme a zona do lote na prefeitura.`;
+  }
+  function listarCidades() { $('#listaCidades').innerHTML = [...new Set([...lerCidades(), ...R.LISTA].map(R.rotulo))].map(x => `<option value="${esc(x)}">`).join(''); }
+  function escolherCidade() {
+    const nova = R.buscar($('#cidade').value, lerCidades()); if (nova && cidade && R.rotulo(nova) === R.rotulo(cidade) && !!nova.minha === !!cidade.minha) return pintarRecuos();
+    cidade = nova; zona = 0;
+    if (cidade) { $('#cidade').value = R.rotulo(cidade); porRecuos(cidade.zonas[0].slice(1)); daCidade = true; }
+    else if (daCidade) { porRecuos(Object.values(R.PADRAO)); daCidade = false; }
+    pintarRecuos();
+  }
+  $('#cidade').onchange = escolherCidade;
+  $('#cidade').oninput = () => { if (R.LISTA.some(c => R.rotulo(c) === $('#cidade').value)) escolherCidade(); };
+  $('#cidade').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); escolherCidade(); } };
+  $('#zonasCidade').onclick = e => { const b = e.target.closest('[data-zona]'); if (!b) return; zona = +b.dataset.zona; porRecuos(cidade.zonas[zona].slice(1)); daCidade = true; pintarRecuos(); $(`[data-zona="${zona}"]`).focus(); };
+  $('#recuos').addEventListener('input', () => { daCidade = false; pintarRecuos(); });
+  $('#recuoPadrao').onclick = () => { porRecuos(Object.values(R.PADRAO)); $('#cidade').value = ''; cidade = null; daCidade = false; pintarRecuos(); $('#recuos summary').focus(); };
+  $('#guardarCidade').onclick = () => {
+    if (!numerosCertos(CAMPOS.map(k => $('#form').elements[k]))) return;
+    const nome = cidade ? R.rotulo(cidade) : $('#cidade').value.trim(), nova = { nome, minha: true, zonas: [['', ...recuosDaTela()]] };
+    if (!gravarCidades([nova, ...lerCidades().filter(c => R.simples(c.nome) !== R.simples(nome))])) return;
+    cidade = nova; zona = 0; daCidade = true; $('#cidade').value = nome; listarCidades(); pintarRecuos(); $('#recuos summary').focus(); avisar('Recuos guardados para ' + nome + '.');
+  };
+  $('#apagarCidade').onclick = () => { if (!gravarCidades(lerCidades().filter(c => R.simples(c.nome) !== R.simples(cidade.nome)))) return; const nome = cidade.nome; cidade = null; daCidade = true; listarCidades(); escolherCidade(); $('#recuos summary').focus(); avisar('Apaguei os seus valores de ' + nome + '.'); };
+
   /* cômodo próprio: a mesma janela serve ao formulário (entra nas plantas geradas) e ao editor (entra na planta aberta) */
   let proprios = [], destino = 'form';
   const PORTA = { livre: 'porta para a circulação ou a área social', cozinha: 'porta para a cozinha', dormir: 'porta para o quarto' };
@@ -3494,7 +3592,7 @@ precision mediump float; void main(){}`;
   window.addEventListener('storage', () => { if (!$('#minhas').hidden) pintarMinhas(); });
 
   /* retomar a última planta */
-  pintarContas(); A.migrar();
+  pintarContas(); listarCidades(); pintarRecuos(); A.migrar();
   if (A.atual()) carregar(A.atual());
   ir('dados'); pintarCusto(); receber();
 })();
