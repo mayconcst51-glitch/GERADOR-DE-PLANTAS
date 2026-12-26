@@ -42,6 +42,7 @@ input[type=number],input[type=text]{width:100%;min-height:44px;border:1px solid 
 input[type=range]{width:100%;accent-color:var(--verde);min-height:36px}
 .sub{color:var(--suave);margin-top:8px;max-width:62ch}
 .nota{color:var(--suave);font-size:.875rem;margin-top:8px}
+.nota.falta{color:var(--erro);font-weight:600}.nota:empty{display:none}
 .oculto{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 section.faixa{padding-block:28px}
 form{display:grid;gap:0 40px;margin-top:22px}
@@ -186,9 +187,11 @@ dialog::backdrop{background:#1d2b2880}
       <fieldset>
         <legend>Terreno</legend>
         <div class="linha">
-          <label>Frente (m)<input name="frente" type="number" inputmode="decimal" min="4" max="60" step="0.05" value="10" required></label>
-          <label>Fundo (m)<input name="fundo" type="number" inputmode="decimal" min="8" max="120" step="0.05" value="20" required></label>
+          <label>Frente do terreno (m)<input name="frente" type="number" inputmode="decimal" min="4" max="60" step="0.05" value="10" required></label>
+          <label>Fundo do terreno (m)<input name="fundo" type="number" inputmode="decimal" min="8" max="120" step="0.05" value="20" required aria-describedby="notaLote"></label>
         </div>
+        <p class="nota">Medidas do terreno inteiro, não da casa.</p>
+        <p class="nota" id="notaLote" role="status"></p>
         <p class="rot" id="rPos">Posição da casa</p>
         <div class="escolha" role="radiogroup" aria-labelledby="rPos">
           <label><input type="radio" name="posicao" value="varios" checked><span>Comparar todas</span></label>
@@ -197,7 +200,7 @@ dialog::backdrop{background:#1d2b2880}
           <label><input type="radio" name="posicao" value="direita"><span>No muro direito</span></label>
           <label><input type="radio" name="posicao" value="ambos"><span>Nos dois muros, com pátio</span></label>
         </div>
-        <p class="rot" id="rFun">Fundo do terreno</p>
+        <p class="rot" id="rFun">Atrás da casa</p>
         <div class="escolha" role="radiogroup" aria-labelledby="rFun">
           <label><input type="radio" name="fundoCasa" value="livre" checked><span>Tanto faz</span></label>
           <label><input type="radio" name="fundoCasa" value="quintal"><span>Quintal de 4 m ou mais</span></label>
@@ -1097,15 +1100,21 @@ dialog::backdrop{background:#1d2b2880}
 
   const larguraUtil = (pedido, pos) => pos === 'ambos' ? pedido.frente - 2 * BORDA : pedido.frente - pedido.recuoLado * (pos === 'solta' ? 2 : 1) - 2 * BORDA;
 
+  // O que o lote precisa ter além da casa: na frente (recuo, garagem, varanda) e atrás (recuo, quintal, área gourmet).
+  function folgas(pedido, aoLado) {
+    const g = pedido.vagas ? 500 : 0, fechada = g && pedido.garagem === 'fechada', colada = pedido.fundoCasa === 'colada', gm = pedido.gourmet;
+    const recuo = fechada ? aoLado ? Math.max(pedido.recuoFrente, pedido.varanda ? 150 : 0) : pedido.recuoFrente + g + PAREDE : Math.max(pedido.recuoFrente, g, pedido.varanda ? 150 : 0);
+    const atras = colada ? 0 : Math.max(pedido.recuoFundo + (gm ? GOURMET_P - MEIA : 0), pedido.fundoCasa === 'quintal' ? QUINTAL : 0);
+    return { recuo, total: (colada && gm ? Math.max(recuo, GOURMET_P) : recuo) + atras + 2 * BORDA };
+  }
+
   // Põe a casa no lote, com garagem e varanda na frente. A área gourmet vai para o fundo, ou para a frente se a casa encostar no muro do fundo.
   // aoLado: garagem fechada ao lado da casa, alinhada com a frente; senão, ela fica adiante da casa, atrás do recuo.
   function implantar(cs, pedido, pos, invX, invY, rnd, aoLado) {
     let W = 0, H = 0; for (const c of cs) { W = Math.max(W, c.x + c.w); H = Math.max(H, c.y + c.h); }
     const g = pedido.vagas ? 500 : 0, fechada = g && pedido.garagem === 'fechada', wf = GARAGEM_W[pedido.vagas] + PAREDE, casaW = W; if (aoLado) W += wf;
-    const recuo = fechada ? aoLado ? Math.max(pedido.recuoFrente, pedido.varanda ? 150 : 0) : pedido.recuoFrente + g + PAREDE : Math.max(pedido.recuoFrente, g, pedido.varanda ? 150 : 0);
-    const colada = pedido.fundoCasa === 'colada', gm = pedido.gourmet;
-    const atras = colada ? 0 : Math.max(pedido.recuoFundo + (gm ? GOURMET_P - MEIA : 0), pedido.fundoCasa === 'quintal' ? QUINTAL : 0);
-    if (W > larguraUtil(pedido, pos) || H > pedido.fundo - (colada && gm ? Math.max(recuo, GOURMET_P) : recuo) - atras - 2 * BORDA) return null;
+    const { recuo, total } = folgas(pedido, aoLado), colada = pedido.fundoCasa === 'colada', gm = pedido.gourmet;
+    if (W > larguraUtil(pedido, pos) || H > pedido.fundo - total) return null;
     const x0 = pos === 'esquerda' || pos === 'ambos' ? BORDA : pos === 'direita' ? pedido.frente - W - BORDA : r5((pedido.frente - W) / 2), y0 = colada ? BORDA : pedido.fundo - recuo - BORDA - H;
     const gLado = aoLado && rnd() < .5 ? wf : 0; // casa à direita da garagem
     const lista = cs.map(c => ({ ...c, x: x0 + gLado + (invX ? casaW - c.x - c.w : c.x), y: y0 + (invY ? H - c.y - c.h : c.y) }));
@@ -1118,8 +1127,8 @@ dialog::backdrop{background:#1d2b2880}
       if (!aoLado) { if (gEsq) livreA = gx + wf; else livreB = gx; }
     } else if (g) {
       const wg = GARAGEM_W[pedido.vagas];
-      let gx = gEsq ? x0 : x0 + W - wg;
-      gx = lim(gx, 0, pedido.frente - wg); if (gx < 0) return null;
+      if (wg > pedido.frente) return null; // garagem mais larga que o terreno
+      const gx = lim(gEsq ? x0 : x0 + W - wg, 0, pedido.frente - wg);
       lista.push({ id: 'g0', tipo: 'garagem', x: gx, y: yF, w: wg, h: 500 });
       if (gEsq) livreA = Math.max(livreA, gx + wg); else livreB = Math.min(livreB, gx);
     }
@@ -1138,32 +1147,74 @@ dialog::backdrop{background:#1d2b2880}
 
   const assinatura = p => p.partido + (p.invY ? '^' : '') + ':' + p.posicao;
 
-  function* gerarPassos(pedidoBruto, semente = 1, amostras = 1500) {
-    const pedido = normalizar(pedidoBruto), lote = { L: pedido.frente, P: pedido.fundo };
+  // O que se pode sortear para este pedido: posições no lote e jeitos de organizar a casa.
+  function possiveis(pedido) {
     const posicoes = pedido.posicao === 'varios' ? ['solta', 'esquerda', 'direita'] : [pedido.posicao];
     // A casa com pátio ocupa a largura toda do lote: só entra em frente de até 8 m.
     const cabePatio = pedido.frente <= PATIO_FRENTE && ['varios', 'ambos'].includes(pedido.posicao);
     const nomes = Object.keys(PARTIDOS).filter(k => k === 'patio' ? cabePatio : pedido.posicao !== 'ambos').filter(k => pedido.circulacao === 'ambos' || PARTIDOS[k].corredor === (pedido.circulacao === 'com'));
+    return { posicoes, nomes };
+  }
+  function medidasDe(pedido, padrao) {
+    const pd = JSON.parse(JSON.stringify(PADROES[padrao]));
+    if (pedido.mcmv) { pd.banho = [Math.max(pd.banho[0], 3.4), 150]; pd.banhoS = [Math.max(pd.banhoS[0], 3.4), 150]; }
+    pedido.extras.forEach((e, i) => { pd['x' + i] = [e.w * e.h / 1e4, Math.min(e.w, e.h)]; });
+    return pd;
+  }
+  // Sorteia uma casa, ainda fora do lote.
+  function sortear(pedido, pd, nome, posicoes, rnd) {
+    const pos = nome === 'patio' ? 'ambos' : posicoes[Math.floor(rnd() * posicoes.length)];
+    const aoLado = pedido.garagem === 'fechada' && pedido.vagas > 0 && nome !== 'patio' && rnd() < .5;
+    const wMax = Math.min(1400, larguraUtil(pedido, pos) - (aoLado ? GARAGEM_W[pedido.vagas] + PAREDE : 0));
+    const base = PARTIDOS[nome].gerar(contexto(pedido, pd, rnd), wMax);
+    return base && { base, pos, aoLado };
+  }
+  // Põe a casa sorteada no lote. Devolve null se não couber ou se tiver erro.
+  function tentar(pedido, { base, pos, aoLado }, nome, alvo, padrao, rnd) {
+    const invY = rnd() < (pedido.gourmet && pedido.fundoCasa !== 'colada' ? .65 : .3), comodos = implantar(base, pedido, pos, rnd() < .5, invY, rnd, aoLado); if (!comodos) return null;
+    const planta = { comodos: nomear(comodos), lote: { L: pedido.frente, P: pedido.fundo }, partido: nome, invY, posicao: pos, fundoCasa: pedido.fundoCasa, areaAlvo: alvo, ajustes: {}, padrao,
+      recuos: { frente: pedido.recuoFrente, lado: pedido.recuoLado, fundo: pedido.recuoFundo },
+      opcoes: { cozinhaAberta: !!pedido.cozinhaAberta, mcmv: !!pedido.mcmv } };
+    const g = montar(planta); if (g.isolados.length || !g.entrada || g.semPorta.length) return null;
+    const an = analisar(planta, g); return an.avisos.some(a => a.nivel === 'erro') ? null : { planta, an };
+  }
+
+  // Fundo de terreno, em cm, a partir do qual o gerador costuma achar planta para o pedido. O fundo informado não conta.
+  // É uma estimativa por sorteio: vale a REPETE-ésima menor medida, para não depender de um achado raro. null: não achou.
+  const REPETE = 8;
+  function* fundoMinimoPassos(pedidoBruto, amostras = 1500) {
+    const pedido = normalizar(pedidoBruto), { posicoes, nomes } = possiveis(pedido), menores = [], rnd = sorteio(7936);
+    const teto = () => menores.length < REPETE ? 12000 : menores[REPETE - 1];
+    for (const padrao of ORDEM_PADRAO.slice(ORDEM_PADRAO.indexOf(pedido.padrao)).reverse()) {
+      const pd = medidasDe(pedido, padrao), alvo = areaAlvo(pedido, pd);
+      for (const nome of nomes) {
+        for (let i = 0; i < amostras; i++) {
+          const s = sortear(pedido, pd, nome, posicoes, rnd); if (!s) continue;
+          const justo = Math.max(800, Math.max(...s.base.map(c => c.y + c.h)) + folgas(pedido, s.aoLado).total);
+          // Com recuo do fundo menor que 1,50 m, a janela dos fundos pode pedir mais terreno.
+          for (const fundo of pedido.fundoCasa !== 'colada' && pedido.recuoFundo < 150 ? [justo, justo + 150 - pedido.recuoFundo] : [justo]) {
+            if (fundo >= teto()) break;
+            const t = tentar({ ...pedido, fundo }, s, nome, alvo, padrao, rnd);
+            if (t && t.an.nota >= NOTA_MINIMA) { menores.push(fundo); menores.sort((a, b) => a - b); break; }
+          }
+        }
+        yield null;
+      }
+    }
+    return menores.length < REPETE ? null : Math.ceil(teto() / 50) * 50;
+  }
+
+  const NOTA_MINIMA = 45;
+  function* gerarPassos(pedidoBruto, semente = 1, amostras = 1500) {
+    const pedido = normalizar(pedidoBruto), { posicoes, nomes } = possiveis(pedido);
     let resultado = [], usado = pedido.padrao;
     for (const padrao of ORDEM_PADRAO.slice(ORDEM_PADRAO.indexOf(pedido.padrao))) {
-      const pd = JSON.parse(JSON.stringify(PADROES[padrao]));
-      if (pedido.mcmv) { pd.banho = [Math.max(pd.banho[0], 3.4), 150]; pd.banhoS = [Math.max(pd.banhoS[0], 3.4), 150]; }
-      pedido.extras.forEach((e, i) => { pd['x' + i] = [e.w * e.h / 1e4, Math.min(e.w, e.h)]; });
-      const alvo = areaAlvo(pedido, pd), melhores = {}, rnd = sorteio(semente * 7919 + 17);
+      const pd = medidasDe(pedido, padrao), alvo = areaAlvo(pedido, pd), melhores = {}, rnd = sorteio(semente * 7919 + 17);
       for (let k = 0; k < nomes.length; k++) {
-        const nome = nomes[k], part = PARTIDOS[nome];
+        const nome = nomes[k];
         for (let i = 0; i < amostras; i++) {
-          const pos = nome === 'patio' ? 'ambos' : posicoes[Math.floor(rnd() * posicoes.length)];
-          const aoLado = pedido.garagem === 'fechada' && pedido.vagas > 0 && nome !== 'patio' && rnd() < .5;
-          const wMax = Math.min(1400, larguraUtil(pedido, pos) - (aoLado ? GARAGEM_W[pedido.vagas] + PAREDE : 0));
-          const base = part.gerar(contexto(pedido, pd, rnd), wMax); if (!base) continue;
-          const invY = rnd() < (pedido.gourmet && pedido.fundoCasa !== 'colada' ? .65 : .3), comodos = implantar(base, pedido, pos, rnd() < .5, invY, rnd, aoLado); if (!comodos) continue;
-          const planta = { comodos: nomear(comodos), lote, partido: nome, invY, posicao: pos, fundoCasa: pedido.fundoCasa, areaAlvo: alvo, ajustes: {}, padrao,
-            recuos: { frente: pedido.recuoFrente, lado: pedido.recuoLado, fundo: pedido.recuoFundo },
-            opcoes: { cozinhaAberta: !!pedido.cozinhaAberta, mcmv: !!pedido.mcmv } };
-          const g = montar(planta); if (g.isolados.length || !g.entrada || g.semPorta.length) continue;
-          const an = analisar(planta, g); if (an.avisos.some(a => a.nivel === 'erro')) continue;
-          const s = assinatura(planta), nota = an.nota + an.notas.economia / 1000;
+          const casa = sortear(pedido, pd, nome, posicoes, rnd), t = casa && tentar(pedido, casa, nome, alvo, padrao, rnd); if (!t) continue;
+          const { planta, an } = t, s = assinatura(planta), nota = an.nota + an.notas.economia / 1000;
           if (!melhores[s] || nota > melhores[s].v) melhores[s] = { v: nota, nota: an.nota, planta };
         }
         yield { feito: k + 1, total: nomes.length };
@@ -1178,7 +1229,7 @@ dialog::backdrop{background:#1d2b2880}
   function escolher(lista) {
     lista.sort((a, b) => b.v - a.v);
     const sai = [], tem = f => sai.some(f);
-    const passar = cond => { for (const o of lista) { if (sai.length >= 6) return; if (!sai.includes(o) && o.nota >= 45 && cond(o.planta)) sai.push(o); } };
+    const passar = cond => { for (const o of lista) { if (sai.length >= 6) return; if (!sai.includes(o) && o.nota >= NOTA_MINIMA && cond(o.planta)) sai.push(o); } };
     passar(p => !tem(o => o.planta.partido === p.partido));
     passar(p => !tem(o => o.planta.partido === p.partido && o.planta.invY === p.invY));
     return sai.sort((a, b) => b.v - a.v).map(o => {
@@ -1191,6 +1242,12 @@ dialog::backdrop{background:#1d2b2880}
 
   function gerar(pedido, semente, amostras) {
     const it = gerarPassos(pedido, semente, amostras);
+    let r; do r = it.next(); while (!r.done);
+    return r.value;
+  }
+
+  function fundoMinimo(pedido, amostras) {
+    const it = fundoMinimoPassos(pedido, amostras);
     let r; do r = it.next(); while (!r.done);
     return r.value;
   }
@@ -1348,7 +1405,7 @@ dialog::backdrop{background:#1d2b2880}
     return { planta: n, id: melhor.c.id, virado: !!op.virado, livre: melhor.livre };
   }
 
-  const api = { PORTAO, ehGaragem, VAGA, GARAGEM_W, vagas, EXTRAS, EXTRA_LADO, LIGA, PAREDE, JANELA_DIVISA, TIPOS, PADROES, PARTIDOS, gerar, gerarPassos, montar, analisar, custo, comPorta, coberto, mudarTerreno, moverParede, espelhar, deslocar, levar, quintal, vazia, faltando, adicionar, valida, comum, sobrepoe, areaInt, menorInt, aberto, copiar, chave, normalizar, r5 };
+  const api = { PORTAO, ehGaragem, VAGA, GARAGEM_W, vagas, EXTRAS, EXTRA_LADO, LIGA, PAREDE, JANELA_DIVISA, TIPOS, PADROES, PARTIDOS, gerar, gerarPassos, fundoMinimo, fundoMinimoPassos, montar, analisar, custo, comPorta, coberto, mudarTerreno, moverParede, espelhar, deslocar, levar, quintal, vazia, faltando, adicionar, valida, comum, sobrepoe, areaInt, menorInt, aberto, copiar, chave, normalizar, r5 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.Motor = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -2832,10 +2889,34 @@ precision mediump float; void main(){}`;
       contas[k] = Math.max(min, Math.min(max, contas[k]));
       return `<div class="conta"><span id="c-${k}">${n}</span><div role="group" aria-labelledby="c-${k}"><button type="button" data-k="${k}" data-d="-1" aria-label="Menos: ${n}" ${contas[k] <= min ? 'disabled' : ''}>−</button><output>${contas[k]}</output><button type="button" data-k="${k}" data-d="1" aria-label="Mais: ${n}" ${contas[k] >= max ? 'disabled' : ''}>+</button></div></div>`;
     }).join('');
-    $('#tipoGaragem').hidden = !contas.vagas;
+    marcarMinimo(); $('#tipoGaragem').hidden = !contas.vagas;
     if (contas.vagas) $('#notaGaragem').textContent = $('#form').elements.garagem.value === 'fechada' ? `${tamGaragem(contas.vagas)} por dentro, com portão para a rua e porta para a casa. Fica atrás do recuo da frente e pede um terreno maior.` : `${tamGaragem(contas.vagas)}, na frente da casa, com pilares e sem paredes.`;
   }
   $('#tipoGaragem').onchange = pintarContas;
+
+  /* fundo mínimo: refaz a conta um instante depois de qualquer mudança no formulário */
+  const metros = cm => (cm / 100).toLocaleString('pt-BR') + ' m', DO_LOTE = ['frente', 'recuoFrente', 'recuoLado', 'recuoFundo'];
+  let vezMinimo = 0, esperaMinimo, minimo = { chave: '' };
+  function pintarMinimo() {
+    const el = $('#notaLote'), f = $('#form').elements, fundo = f.fundo.valueAsNumber * 100, { cm } = minimo, pouco = !cm || fundo < cm;
+    el.classList.toggle('falta', pouco);
+    el.textContent = cm ? `Para estes cômodos, com ${metros(f.frente.valueAsNumber * 100)} de frente, o terreno precisa de cerca de ${metros(cm)} de fundo.${pouco && fundo ? ' O seu tem ' + metros(fundo) + ': pode não caber.' : ''}`
+      : 'Não achei um fundo que resolva com essa frente. Aumente a frente, ou diminua os cômodos ou a garagem.';
+  }
+  async function verMinimo() {
+    const vez = ++vezMinimo, f = $('#form').elements;
+    if (DO_LOTE.some(k => f[k].value === '' || !f[k].validity.valid && !f[k].validity.stepMismatch)) { minimo = { chave: '' }; $('#notaLote').textContent = ''; return; }
+    const { fundo, ...p } = lerForm(), chave = JSON.stringify(p);
+    if (chave !== minimo.chave) {
+      const it = M.fundoMinimoPassos(p); let r;
+      while (!(r = it.next()).done) { await respirar(); if (vez !== vezMinimo) return; }
+      minimo = { chave, cm: r.value };
+    }
+    pintarMinimo();
+  }
+  const marcarMinimo = () => { clearTimeout(esperaMinimo); vezMinimo++; esperaMinimo = setTimeout(verMinimo, 350); };
+  $('#form').addEventListener('input', marcarMinimo);
+  $('#form').addEventListener('change', marcarMinimo);
   $('#contas').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     contas[b.dataset.k] += +b.dataset.d; pintarContas();
@@ -2848,7 +2929,7 @@ precision mediump float; void main(){}`;
   const PORTA = { livre: 'porta para a circulação ou a área social', cozinha: 'porta para a cozinha', dormir: 'porta para o quarto' };
   function pintarProprios() {
     $('#proprios').innerHTML = proprios.map((e, i) => `<div class="proprio"><div><b>${esc(e.nome)}</b><span>${D.met(e.w)} × ${D.met(e.h)} m, ${PORTA[e.liga]}${e.janela ? '' : ', sem janela'}</span></div><button type="button" data-tirar="${i}" aria-label="Tirar ${esc(e.nome)}">Tirar</button></div>`).join('');
-    $('#criarForm').disabled = proprios.length >= M.EXTRAS;
+    marcarMinimo(); $('#criarForm').disabled = proprios.length >= M.EXTRAS;
   }
   $('#proprios').onclick = e => { const b = e.target.closest('[data-tirar]'); if (b) { proprios = proprios.filter((_, i) => i !== +b.dataset.tirar); pintarProprios(); $('#criarForm').focus(); } };
   const fCom = $('#formComodo').elements;
@@ -3077,7 +3158,7 @@ precision mediump float; void main(){}`;
   // Sem nada selecionado, o painel move a casa inteira.
   const LUGARES = [['esquerda', 'No muro esquerdo'], ['centro', 'No centro'], ['direita', 'No muro direito'], ['fundo', 'No muro do fundo'], ['rua', 'Perto da rua']];
   function pintarLugar(el) {
-    const lote = `<div class="painel"><h2>Terreno</h2><div class="linha"><label>Frente (m)<input id="tL" type="number" inputmode="decimal" min="4" max="60" step="0.05" value="${planta.lote.L / 100}"></label><label>Fundo (m)<input id="tP" type="number" inputmode="decimal" min="8" max="120" step="0.05" value="${planta.lote.P / 100}"></label></div><p class="nota">A casa continua igual. Para plantas feitas sob medida para outro terreno, volte em Terreno e gere de novo.</p></div>`;
+    const lote = `<div class="painel"><h2>Terreno</h2><div class="linha"><label>Frente do terreno (m)<input id="tL" type="number" inputmode="decimal" min="4" max="60" step="0.05" value="${planta.lote.L / 100}"></label><label>Fundo do terreno (m)<input id="tP" type="number" inputmode="decimal" min="8" max="120" step="0.05" value="${planta.lote.P / 100}"></label></div><p class="nota">A casa continua igual. Para plantas feitas sob medida para outro terreno, volte em Terreno e gere de novo.</p></div>`;
     const falta = M.faltando(planta), nomeF = { sala: 'Sala', cozinha: 'Cozinha', banho: 'Banheiro', quarto: 'Quarto' };
     const passos = falta.length ? `<div class="painel"><h2>O que falta na casa</h2><div class="bts">${falta.map((t, i) => `<button type="button"${i ? '' : ' class="pri"'} data-por="${t}">+ ${nomeF[t]}</button>`).join('')}</div><p class="nota">Cada cômodo entra encostado na casa. Toque nele para mudar o tamanho ou arraste para outro lugar. Para o resto, use "Adicionar cômodo".</p></div>` : '';
     el.innerHTML = passos + lote + (!analise.montada.fechados.length ? '' : `<div class="painel"><h2>Casa no terreno</h2><div class="bts">${LUGARES.map(([k, n]) => `<button type="button" data-levar="${k}">${n}</button>`).join('')}</div>
