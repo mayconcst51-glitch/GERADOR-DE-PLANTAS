@@ -149,6 +149,7 @@ dialog::backdrop{background:#1d2b2880}
 .proprios{display:grid;gap:8px}.proprios:not(:empty){margin-bottom:8px}.proprio{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--linha);border-radius:8px;padding:6px 6px 6px 14px;background:var(--papel)}.proprio b,.proprio span{display:block}.proprio span{color:var(--suave);font-size:.875rem}
 .dlg .linha label{margin-top:14px}.dlg .marca-j{display:flex;align-items:center}.dlg .marca-j[hidden]{display:none}.dlg .marca-j input{width:20px;margin:0;flex:none}
 .ferr .pri{min-height:44px;padding-inline:18px}
+.dlg details{margin-top:16px}.logo{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.logo img{max-width:150px;max-height:56px;border:1px solid var(--linha);border-radius:6px;padding:4px;background:#fff}.logo img[hidden]{display:none}
 #aviso{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--tinta);color:#fff;padding:11px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100vw - 32px);z-index:9}
 #aviso.on{opacity:1}
 @media(max-width:560px){.marca{display:none}.topo .faixa{justify-content:center}.cartoes{grid-template-columns:minmax(0,1fr)}}
@@ -283,6 +284,7 @@ dialog::backdrop{background:#1d2b2880}
       <button type="button" id="refazer">Refazer</button>
       <button type="button" id="espelhar">Espelhar</button>
       <button type="button" id="abrirPdf" class="pri">Baixar PDF</button>
+      <button type="button" id="baixarDxf">Baixar DXF</button>
       <button type="button" id="compartilhar">Compartilhar</button>
       <button type="button" id="abrirCalc">Enviar para a Calculadora</button>
       <label class="add"><span class="oculto">Adicionar cômodo</span><select id="adicionar"></select></label>
@@ -317,7 +319,17 @@ dialog::backdrop{background:#1d2b2880}
     <h2 id="tPdf">Baixar a planta em PDF</h2>
     <p class="nota">Três folhas A4: planta em escala, implantação com áreas, e custo com avisos.</p>
     <label>Nome do projeto (opcional)<input type="text" name="nome" maxlength="60" autocomplete="off"></label>
+    <label>Cliente (opcional)<input type="text" name="cliente" maxlength="60" autocomplete="off"></label>
     <label>Endereço ou cidade (opcional)<input type="text" name="local" maxlength="60" autocomplete="off"></label>
+    <details id="marcaPdf">
+      <summary>Sua marca no PDF</summary>
+      <label>Seu nome ou empresa<input type="text" name="autor" maxlength="60" autocomplete="off"></label>
+      <label>Contato ou registro<input type="text" name="contato" maxlength="60" autocomplete="off" placeholder="Telefone, CREA ou CAU"></label>
+      <p class="rot">Logotipo</p>
+      <div class="logo"><img id="verLogo" alt="Seu logotipo" hidden><button type="button" id="porLogo">Escolher imagem</button><button type="button" id="tirarLogo" hidden>Tirar</button><input type="file" id="arqLogo" accept="image/*" hidden></div>
+      <p class="nota" id="notaLogo" role="status"></p>
+      <p class="nota">Sai no alto de todas as folhas. Fica guardada só neste aparelho e vale para as próximas plantas.</p>
+    </details>
     <div class="bts"><button type="submit" class="pri">Baixar PDF</button><button type="button" id="fecharPdf">Cancelar</button></div>
   </form>
 </dialog>
@@ -1442,8 +1454,20 @@ dialog::backdrop{background:#1d2b2880}
   const f = v => (Math.round(v * 1000) / 1000).toString();
   const cor = h => [1, 3, 5].map(i => f(parseInt(h.slice(i, i + 2), 16) / 255)).join(' ');
 
+  // Lê a logomarca (JPEG em data URL). Qualquer coisa fora disso é ignorada, e o PDF sai sem ela.
+  function lerLogo(url) {
+    const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(url || ''); if (!m) return null;
+    let b; try { b = atob(m[1]); } catch (e) { return null; }
+    const n = i => b.charCodeAt(i) * 256 + b.charCodeAt(i + 1); if (n(0) !== 0xffd8) return null;
+    for (let i = 2; i + 9 < b.length && b.charCodeAt(i) === 0xff; i += 2 + n(i + 2)) {
+      const t = b.charCodeAt(i + 1); if (t < 0xc0 || t > 0xc2) continue;
+      const h = n(i + 5), w = n(i + 7), c = b.charCodeAt(i + 9); return w && h && (c === 1 || c === 3) ? { b, w, h, c } : null;
+    }
+    return null;
+  }
+
   class Papel {
-    constructor() { this.paginas = []; }
+    constructor() { this.paginas = []; this.logo = null; }
     nova() { this.o = []; this.paginas.push(this.o); }
     X(x) { return f(x * PT); } Y(y) { return f((ALT - y) * PT); }
     pintar(cam, { fill, stroke, lw = 0.2, dash } = {}) {
@@ -1455,6 +1479,7 @@ dialog::backdrop{background:#1d2b2880}
     }
     ret(x, y, w, h, e) { this.pintar(`${this.X(x)} ${this.Y(y + h)} ${f(w * PT)} ${f(h * PT)} re`, e); }
     poli(ps, e, fechar) { this.pintar(ps.map((p, i) => `${this.X(p[0])} ${this.Y(p[1])} ${i ? 'l' : 'm'}`).join(' ') + (fechar ? ' h' : ''), e); }
+    imagem(x, y, w, h) { this.o.push(`q ${f(w * PT)} 0 0 ${f(h * PT)} ${this.X(x)} ${this.Y(y + h)} cm /Logo Do Q`); }
     // Um quarto de círculo de b até c, com centro em a.
     arco(a, b, c, e) {
       const k = 0.5523, p1 = [b[0] + k * (c[0] - a[0]), b[1] + k * (c[1] - a[1])], p2 = [c[0] + k * (b[0] - a[0]), c[1] + k * (b[1] - a[1])], q = p => this.X(p[0]) + ' ' + this.Y(p[1]);
@@ -1474,9 +1499,10 @@ dialog::backdrop{background:#1d2b2880}
       objs.push(`<< /Title ${hex} /Producer (Gerador de Plantas) >>`);
       this.paginas.forEach((o, i) => {
         const s = o.join('\n');
-        objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(LARG * PT)} ${f(ALT * PT)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${7 + i * 2} 0 R >>`);
+        objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(LARG * PT)} ${f(ALT * PT)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${this.logo ? ` /XObject << /Logo ${6 + n * 2} 0 R >>` : ''} >> /Contents ${7 + i * 2} 0 R >>`);
         objs.push(`<< /Length ${s.length} >>\nstream\n${s}\nendstream`);
       });
+      if (this.logo) { const g = this.logo; objs.push(`<< /Type /XObject /Subtype /Image /Width ${g.w} /Height ${g.h} /ColorSpace /Device${g.c === 1 ? 'Gray' : 'RGB'} /BitsPerComponent 8 /Filter /DCTDecode /Length ${g.b.length} >>\nstream\n${g.b}\nendstream`); }
       let t = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n'; const pos = [];
       objs.forEach((o, i) => { pos.push(t.length); t += `${i + 1} 0 obj\n${o}\nendobj\n`; });
       const x = t.length;
@@ -1551,21 +1577,34 @@ dialog::backdrop{background:#1d2b2880}
     if (l) ls.push(l); return ls;
   }
 
+  // Onde uma parede encontra a face N, S, O ou L da casa: pontos das cotas parciais, no eixo das paredes.
+  function cortes(g, h, lado) {
+    const v = lado === 'O' || lado === 'L', q = v ? 'y' : 'x', u = v ? 'h' : 'w', s = new Set();
+    for (const r of g.fechados) if ({ N: r.y === h.y0, S: r.y + r.h === h.y1, O: r.x === h.x0, L: r.x + r.w === h.x1 }[lado]) { s.add(r[q]); s.add(r[q] + r[u]); }
+    return [...s].sort((m, n) => m - n);
+  }
+
   /* ---------- páginas ---------- */
-  function gerarPDF(planta, { porM2 = 2010, uf = '', nome = '', local = '', data = new Date() } = {}) {
+  function gerarPDF(planta, { porM2 = 2010, uf = '', nome = '', local = '', cliente = '', marca = {}, data = new Date() } = {}) {
     const g = M.montar(planta), a = M.analisar(planta, g), c = M.custo(a, porM2), p = new Papel();
     if (!g.fechados.length) throw new Error('A planta não tem cômodos.');
-    nome = nome.trim() || planta.titulo || 'Planta da casa'; local = local.trim();
+    nome = nome.trim() || planta.titulo || 'Planta da casa'; local = local.trim(); cliente = cliente.trim();
+    const autor = (marca.nome || '').trim(), contato = (marca.contato || '').trim(); p.logo = lerLogo(marca.logo);
     const dia = [data.getDate(), data.getMonth() + 1].map(n => String(n).padStart(2, '0')).join('/') + '/' + data.getFullYear();
     const { L, P } = planta.lote, W = LARG - 2 * MG;
     const abrir = (titulo, direita) => {
-      p.nova();
+      p.nova(); p.poli([[MG, 25.5], [LARG - MG, 25.5]], { stroke: TINTA, lw: .35 });
+      if (p.logo || autor || contato || cliente) { // cabeçalho com marca: logo, três linhas da planta e três de quem assina
+        let x = MG; if (p.logo) { const k = Math.min(40 / p.logo.w, 14.5 / p.logo.h), w = p.logo.w * k, h = p.logo.h * k; p.imagem(MG, 9 + (14.5 - h) / 2, w, h); x += w + 5; }
+        const dir = [[autor, 10.5, true], [contato, 8.5], [[direita, dia].filter(Boolean).join(' · '), 8.5]].filter(l => l[0]), util = LARG - MG - x, wd = Math.min(util * .48, Math.max(...dir.map(l => largura(...l))));
+        const por = (ls, x, w, al) => ls.forEach(([txt, tam, neg], i) => { const lw = largura(txt, tam, neg), t = lw > w ? Math.max(5.5, tam * w / lw) : tam; p.texto(x, 13.5 + i * 4.7, quebrar(txt, w, t, neg)[0], { tam: t, neg, al, cor: neg ? TINTA : SUAVE }); });
+        por([[nome, 12, true], [titulo, 8.5], [cliente && 'Cliente: ' + cliente, 8.5]].filter(l => l[0]), x, util - wd - 6, 'e'); por(dir, LARG - MG, wd, 'd'); return;
+      }
       let t = 13; const max = W - 48; if (largura(nome, t, true) > max) t = Math.max(7, t * max / largura(nome, t, true));
       p.texto(MG, 17, quebrar(nome, max, t, true)[0], { tam: t, neg: true });
       p.texto(MG, 22.5, titulo, { tam: 9.5, cor: SUAVE });
       p.texto(LARG - MG, 17, direita || '', { tam: 10, neg: true, al: 'd' });
       p.texto(LARG - MG, 22.5, dia, { tam: 9, cor: SUAVE, al: 'd' });
-      p.poli([[MG, 25.5], [LARG - MG, 25.5]], { stroke: TINTA, lw: .35 });
     };
 
     // 1. Planta baixa
@@ -1576,14 +1615,9 @@ dialog::backdrop{background:#1d2b2880}
       const ox = LARG / 2 - w * k / 2, oy = topo + (areaH - alt * k) * .35, X = x => ox + (x - b.x0 + MEIA) * k, Y = y => oy + (y - b.y0 + MEIA) * k;
       desenharCasa(p, planta, g, k, X, Y);
       // Cotas parciais no eixo das paredes; a de fora é o total entre faces externas.
-      const cortes = (lado) => {
-        const v = lado === 'O' || lado === 'L', q = v ? 'y' : 'x', u = v ? 'h' : 'w', s = new Set();
-        for (const r of g.fechados) if ({ N: r.y === h.y0, S: r.y + r.h === h.y1, O: r.x === h.x0, L: r.x + r.w === h.x1 }[lado]) { s.add(r[q]); s.add(r[q] + r[u]); }
-        return [...s].sort((m, n) => m - n);
-      };
       const fora = { N: Y(b.y0) - 5, S: Y(b.y1) + 8, O: X(b.x0) - 5, L: X(b.x1) + 8 };
       for (const l of ['N', 'S', 'O', 'L']) {
-        const s = cortes(l), v = l === 'O' || l === 'L', F = v ? Y : X, d = fora[l];
+        const s = cortes(g, h, l), v = l === 'O' || l === 'L', F = v ? Y : X, d = fora[l];
         if (s.length > 2) for (let i = 0; i + 1 < s.length; i++) v ? cota(p, d, F(s[i]), d, F(s[i + 1]), met(s[i + 1] - s[i])) : cota(p, F(s[i]), d, F(s[i + 1]), d, met(s[i + 1] - s[i]));
       }
       cota(p, X(h.x0 - MEIA), fora.N - 6, X(h.x1 + MEIA), fora.N - 6, met(h.x1 - h.x0 + 2 * MEIA), 8);
@@ -1651,8 +1685,171 @@ dialog::backdrop{background:#1d2b2880}
   }
 
   const nomeArquivo = n => 'planta-' + (n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'da-casa') + '.pdf';
-  const api = { gerarPDF, nomeArquivo, largura };
+  const api = { gerarPDF, nomeArquivo, largura, latin, cortes, lerLogo };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.PlantaPDF = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* Exporta a planta em DXF (formato 2000), em metros e no tamanho real, para AutoCAD, Revit e similares.
+ * Paredes, portas, janelas, textos e cotas ficam em camadas; portas e janelas são blocos e as cotas são cotas de verdade. */
+(function (raiz) {
+  'use strict';
+  const no = typeof module !== 'undefined' && module.exports;
+  const M = no ? require('./motor.js') : raiz.Motor, { largura, cortes, latin } = no ? require('./pdf.js') : raiz.PlantaPDF;
+  const MEIA = M.PAREDE / 2, CASA_ALTA = 0.716; // altura da maiúscula em relação ao corpo da letra
+  // ARQ-AMBIENTE sai desligada e sem impressão: é o contorno interno de cada cômodo, para medir área.
+  // nome: [cor do AutoCAD, tipo de linha, espessura em centésimos de mm]
+  const CAMADAS = {
+    'ARQ-PAREDE': [7, 'CONTINUOUS', 50], 'ARQ-PORTA': [3, 'CONTINUOUS', 18], 'ARQ-JANELA': [4, 'CONTINUOUS', 18], 'ARQ-COBERTURA': [8, 'TRACEJADA', 18],
+    'ARQ-AMBIENTE': [9, 'CONTINUOUS', 0], 'ARQ-TEXTO': [2, 'CONTINUOUS', 18], 'ARQ-COTA': [1, 'CONTINUOUS', 13], 'ARQ-TERRENO': [6, 'TRACEJADA', 30]
+  };
+  const num = v => { const n = Math.round(v * 1e6) / 1e6; if (!Number.isFinite(n)) throw new Error('medida inválida'); return String(n === 0 ? 0 : n); };
+  const met = v => (Math.round(v * 100 + 1e-6) / 100).toFixed(2).replace('.', ',');
+  const texto = s => latin(s).replace(/\^/g, ' ').replace(/%{2,}/g, '%'); // ^ e %% são códigos do AutoCAD
+
+  // Contorno das paredes já com os vãos descontados: polilinhas fechadas, em cm.
+  function contornos(g) {
+    const T = MEIA, vaos = [...g.passagens, ...g.janelas].map(o => {
+      const f = o.modo === 'aberto' ? .5 : 0, a = o.ini + f, b = o.ini + o.larg - f; // o vão aberto vai até a face da parede vizinha
+      return o.eixo === 'v' ? [o.pos - T, a, o.pos + T, b] : [a, o.pos - T, b, o.pos + T];
+    }).filter(v => v[2] > v[0] && v[3] > v[1]);
+    const eixo = (i, q, u) => [...new Set([...g.fechados.flatMap(r => [r[q] - T, r[q] + T, r[q] + r[u] - T, r[q] + r[u] + T]), ...vaos.flatMap(v => [v[i], v[i + 2]])])].sort((a, b) => a - b);
+    const xs = eixo(0, 'x', 'w'), ys = eixo(1, 'y', 'h');
+    const cheia = (i, j) => {
+      if (i < 0 || j < 0 || i >= xs.length - 1 || j >= ys.length - 1) return false;
+      const x = (xs[i] + xs[i + 1]) / 2, y = (ys[j] + ys[j + 1]) / 2;
+      if (vaos.some(v => x > v[0] && x < v[2] && y > v[1] && y < v[3])) return false;
+      return g.fechados.some(r => x > r.x - T && x < r.x + r.w + T && y > r.y - T && y < r.y + r.h + T && !(x > r.x + T && x < r.x + r.w - T && y > r.y + T && y < r.y + r.h - T));
+    };
+    const grade = xs.slice(1).map((_, i) => ys.slice(1).map((_, j) => cheia(i, j))), C = (i, j) => !!(grade[i] && grade[i][j]);
+    // Arestas com a parede sempre do mesmo lado; cada uma vira um passo do contorno.
+    const saem = new Map(), por = (a, b, c, d) => { const k = a + ',' + b; if (!saem.has(k)) saem.set(k, []); saem.get(k).push([c, d]); };
+    grade.forEach((col, i) => col.forEach((ch, j) => {
+      if (!ch) return;
+      if (!C(i, j - 1)) por(i, j, i + 1, j); if (!C(i + 1, j)) por(i + 1, j, i + 1, j + 1);
+      if (!C(i, j + 1)) por(i + 1, j + 1, i, j + 1); if (!C(i - 1, j)) por(i, j + 1, i, j);
+    }));
+    const voltas = [];
+    for (const [k, l] of saem) while (l.length) {
+      const ini = k.split(',').map(Number), pts = [ini]; let p = ini, d = null;
+      do {
+        const op = saem.get(p.join(','));
+        // Em um canto que se toca por fora, vira para dentro da própria parede e não mistura duas peças.
+        let n = 0; if (op.length > 1 && d) n = Math.max(0, op.findIndex(q => d[0] * (q[1] - p[1]) - d[1] * (q[0] - p[0]) > 0));
+        const q = op.splice(n, 1)[0]; d = [Math.sign(q[0] - p[0]), Math.sign(q[1] - p[1])]; pts.push(p = q);
+      } while (p[0] !== ini[0] || p[1] !== ini[1]);
+      pts.pop();
+      const v = pts.map(q => [xs[q[0]], ys[q[1]]]);
+      voltas.push(v.filter((q, i) => { const a = v.at(i - 1), b = v[(i + 1) % v.length]; return !((a[0] === q[0] && q[0] === b[0]) || (a[1] === q[1] && q[1] === b[1])); }));
+    }
+    return voltas;
+  }
+
+  function gerarDXF(planta, { nome = '', data = new Date() } = {}) {
+    const g = M.montar(planta), { L, P } = planta.lote;
+    if (!g.fechados.length) throw new Error('A planta não tem cômodos.');
+    nome = nome.trim() || planta.titulo || 'Planta da casa';
+    let h = 0x100; const novo = () => (h++).toString(16).toUpperCase();
+    const X = x => x / 100, Y = y => (P - y) / 100; // no CAD o y cresce para cima; a rua fica embaixo
+    const blocos = new Map(), MS = novo(), PS = novo(), ESTILO = novo(), PLOT = novo();
+    // Cada lista de entidades guarda pares código/valor.
+    const lista = (dono) => {
+      const o = [], ent = (tipo, cam, sub, ...r) => o.push(0, tipo, 5, novo(), 330, dono, 100, 'AcDbEntity', 8, cam, 100, sub, ...r);
+      return {
+        o, ent,
+        linha: (c, x1, y1, x2, y2) => ent('LINE', c, 'AcDbLine', 10, num(x1), 20, num(y1), 30, 0, 11, num(x2), 21, num(y2), 31, 0),
+        poli: (c, ps) => ent('LWPOLYLINE', c, 'AcDbPolyline', 90, ps.length, 70, 1, ...ps.flatMap(p => [10, num(p[0]), 20, num(p[1])])),
+        texto: (c, x, y, alt, t, giro = 0) => ent('TEXT', c, 'AcDbText', 10, num(x), 20, num(y), 30, 0, 40, num(alt), 1, texto(t), 50, giro, 7, 'Standard', 72, 1, 11, num(x), 21, num(y), 31, 0, 100, 'AcDbText', 73, 2),
+        por: (c, b, x, y, giro, sy = 1) => ent('INSERT', c, 'AcDbBlockReference', 2, b, 10, num(x), 20, num(y), 30, 0, 41, 1, 42, sy, 43, 1, 50, giro)
+      };
+    };
+    const bloco = (n, desenhar, anonimo) => { if (!blocos.has(n)) { const rec = novo(), l = lista(rec); desenhar(l); blocos.set(n, { rec, o: l.o, anonimo }); } return n; };
+    const D = lista(MS), ret = (c, x, y, w, a) => D.poli(c, [[X(x), Y(y + a)], [X(x + w), Y(y + a)], [X(x + w), Y(y)], [X(x), Y(y)]]);
+
+    ret('ARQ-TERRENO', 0, 0, L, P);
+    for (const v of contornos(g)) D.poli('ARQ-PAREDE', v.map(([x, y]) => [X(x), Y(y)]));
+    for (const c of g.abertos) ret('ARQ-COBERTURA', c.x, c.y, c.w, c.h);
+    for (const c of g.fechados) ret('ARQ-AMBIENTE', c.x + MEIA, c.y + MEIA, c.w - 2 * MEIA, c.h - 2 * MEIA);
+
+    for (const o of g.passagens) if (o.modo === 'porta') {
+      const l = X(o.larg), v = o.eixo === 'v', para = g.porId[o.para], dir = (v ? para.x : para.y) >= o.pos ? 1 : -1;
+      const eixo = o.inv ? o.ini + o.larg : o.ini, face = o.pos + dir * MEIA, s = o.inv ? -1 : 1;
+      // No bloco: dobradiça na origem, vão para +x e folha aberta para +y.
+      const n = bloco('PORTA_' + Math.round(o.larg), b => { b.linha('0', 0, 0, 0, l); b.ent('ARC', '0', 'AcDbCircle', 10, 0, 20, 0, 30, 0, 40, num(l), 100, 'AcDbArc', 50, 0, 51, 90); });
+      const ex = v ? [0, -s] : [s, 0], ey = v ? [dir, 0] : [0, -dir];
+      D.por('ARQ-PORTA', n, X(v ? face : eixo), Y(v ? eixo : face), (Math.round(Math.atan2(ex[1], ex[0]) * 180 / Math.PI) + 360) % 360, ex[0] * ey[1] - ex[1] * ey[0] > 0 ? 1 : -1);
+    }
+    for (const j of g.janelas) {
+      const l = X(j.larg), t = X(MEIA), v = j.eixo === 'v';
+      const n = bloco('JANELA_' + Math.round(j.larg), b => { b.poli('0', [[0, -t], [l, -t], [l, t], [0, t]]); b.linha('0', 0, 0, l, 0); });
+      D.por('ARQ-JANELA', n, X(v ? j.pos : j.ini), Y(v ? j.ini + j.larg : j.pos), v ? 90 : 0);
+    }
+
+    for (const c of planta.comodos) {
+      const e = M.aberto(c) ? 0 : M.PAREDE, w = X(c.w - e), a = X(c.h - e), deitar = a > w * 1.6 && w < 1.7, C = deitar ? a : w, A = deitar ? w : a;
+      const compr = t => largura(t, 72 / 25.4) / CASA_ALTA, tam = Math.max(.04, Math.min(.15, C * .92 / Math.max(compr(c.nome), 6), A / 2));
+      const ls = [[c.nome, tam]]; if (A > tam * 4) ls.push([met(w) + ' x ' + met(a), tam * .8]); if (A > tam * 6) ls.push([M.areaInt(c).toFixed(2).replace('.', ',') + ' m²', tam * .8]);
+      const cx = X(c.x + c.w / 2), cy = Y(c.y + c.h / 2), passo = tam * 1.7;
+      ls.forEach(([t, s], i) => { const d = (i - (ls.length - 1) / 2) * passo; D.texto('ARQ-TEXTO', deitar ? cx + d : cx, deitar ? cy : cy - d, s, t, deitar ? 90 : 0); });
+    }
+
+    let nd = 0;
+    // Cota de a até b: base é onde está o que se mede, linha é onde a cota aparece (já em metros, y para cima).
+    function cota(v, a, b, base, linha) {
+      if (a > b) [a, b] = [b, a]; if (b - a < .15) return;
+      const p = (s, q) => v ? [q, s] : [s, q], [x1, y1] = p(a, linha), [x2, y2] = p(b, linha), t = .06, alt = Math.min(.12, (b - a) * .9 / (largura(met(b - a), 72 / 25.4) / CASA_ALTA)), [tx, ty] = p((a + b) / 2, linha + (v ? -1 : 1) * (alt / 2 + .05));
+      const n = bloco('*D' + ++nd, k => {
+        k.linha('0', x1, y1, x2, y2); for (const [x, y] of [[x1, y1], [x2, y2]]) k.linha('0', x - t, y - t, x + t, y + t);
+        k.texto('0', tx, ty, alt, met(b - a), v ? 90 : 0);
+      }, true);
+      const [p1, p2] = [p(a, base), p(b, base)];
+      D.ent('DIMENSION', 'ARQ-COTA', 'AcDbDimension', 2, n, 10, num(x2), 20, num(y2), 30, 0, 11, num(tx), 21, num(ty), 31, 0, 70, 32, 71, 5, 42, num(b - a), 3, 'GERADOR',
+        100, 'AcDbAlignedDimension', 13, num(p1[0]), 23, num(p1[1]), 33, 0, 14, num(p2[0]), 24, num(p2[1]), 34, 0, 50, v ? 90 : 0, 100, 'AcDbRotatedDimension');
+    }
+    const lim = cs => ({ x0: Math.min(...cs.map(c => c.x)), x1: Math.max(...cs.map(c => c.x + c.w)), y0: Math.min(...cs.map(c => c.y)), y1: Math.max(...cs.map(c => c.y + c.h)) });
+    const b = lim(planta.comodos), f = lim(g.fechados), perto = { N: b.y0 - 50, S: b.y1 + 50, O: b.x0 - 50, L: b.x1 + 50 }, borda = { N: b.y0, S: b.y1, O: b.x0, L: b.x1 };
+    for (const l of ['N', 'S', 'O', 'L']) { // cotas parciais, no eixo das paredes
+      const s = cortes(g, f, l), v = l === 'O' || l === 'L'; if (s.length < 3) continue;
+      for (let i = 0; i + 1 < s.length; i++) v ? cota(true, Y(s[i]), Y(s[i + 1]), X(borda[l]), X(perto[l])) : cota(false, X(s[i]), X(s[i + 1]), Y(borda[l]), Y(perto[l]));
+    }
+    // Afastamentos e casa de face a face; por fora, o terreno inteiro.
+    const topo = Math.min(0, perto.N) - 50, esq = Math.min(0, perto.O) - 50, cx = [0, f.x0 - MEIA, f.x1 + MEIA, L], cy = [0, f.y0 - MEIA, f.y1 + MEIA, P];
+    for (let i = 0; i < 3; i++) { cota(false, X(cx[i]), X(cx[i + 1]), Y(0), Y(topo)); cota(true, Y(cy[i]), Y(cy[i + 1]), X(0), X(esq)); }
+    cota(false, X(0), X(L), Y(0), Y(topo - 50)); cota(true, Y(0), Y(P), X(0), X(esq - 50));
+
+    const pe = Math.max(P, perto.S), dia = [data.getDate(), data.getMonth() + 1].map(n => String(n).padStart(2, '0')).join('/') + '/' + data.getFullYear();
+    D.texto('ARQ-TEXTO', X(L / 2), Y(pe + 50), .2, 'RUA'); D.texto('ARQ-TEXTO', X(L / 2), Y(pe + 120), .2, nome);
+    D.texto('ARQ-TEXTO', X(L / 2), Y(pe + 155), .1, `Estudo preliminar de ${dia}. Não substitui o projeto nem o responsável técnico. Medidas em metros.`);
+
+    /* ---------- arquivo ---------- */
+    const ext = { x0: X(esq - 90), x1: X(Math.max(L, perto.L) + 50), y0: Y(pe + 200), y1: Y(topo - 90) }, altura = Math.max(ext.y1 - ext.y0, (ext.x1 - ext.x0) / 1.6) * 1.05;
+    const s = [], sec = (n, ...r) => s.push(0, 'SECTION', 2, n, ...r, 0, 'ENDSEC');
+    const tab = (n, regs, extra = []) => { const t = novo(); return [0, 'TABLE', 2, n, 5, t, 330, 0, 100, 'AcDbSymbolTable', 70, regs.length, ...extra, ...regs.flatMap(r => r(t)), 0, 'ENDTAB']; };
+    const reg = (tipo, sub, nomeR, r, cod = 5, id) => t => [0, tipo, cod, id || novo(), 330, t, 100, 'AcDbSymbolTableRecord', 100, sub, 2, nomeR, ...r];
+    const linhaTipo = (n, d, p) => reg('LTYPE', 'AcDbLinetypeTableRecord', n, [70, 0, 3, d, 72, 65, 73, p.length, 40, num(p.reduce((a, q) => a + Math.abs(q), 0)), ...p.flatMap(q => [49, q, 74, 0])]);
+    const papel = [['*Model_Space', { rec: MS, o: [] }], ['*Paper_Space', { rec: PS, o: [], papel: true }]], todos = [...papel, ...blocos];
+    const tabelas = [
+      ...tab('VPORT', [reg('VPORT', 'AcDbViewportTableRecord', '*Active', [70, 0, 10, 0, 20, 0, 11, 1, 21, 1, 12, num((ext.x0 + ext.x1) / 2), 22, num((ext.y0 + ext.y1) / 2), 13, 0, 23, 0, 14, 1, 24, 1, 15, 1, 25, 1, 16, 0, 26, 0, 36, 1, 17, 0, 27, 0, 37, 0, 40, num(altura), 41, 1.6, 42, 50, 43, 0, 44, 0, 50, 0, 51, 0, 71, 0, 72, 1000, 73, 1, 74, 3, 75, 0, 76, 0, 77, 0, 78, 0])]),
+      ...tab('LTYPE', [linhaTipo('ByBlock', '', []), linhaTipo('ByLayer', '', []), linhaTipo('CONTINUOUS', 'Linha cheia', []), linhaTipo('TRACEJADA', 'Tracejada __ __ __', [.2, -.12])]),
+      ...tab('LAYER', [['0', [7, 'CONTINUOUS', -3]], ...Object.entries(CAMADAS)].map(([n, [cor, lt, lw]]) => reg('LAYER', 'AcDbLayerTableRecord', n, [70, 0, 62, n === 'ARQ-AMBIENTE' ? -cor : cor, 6, lt, ...(n === 'ARQ-AMBIENTE' ? [290, 0] : []), 370, lw, 390, PLOT]))),
+      ...tab('STYLE', [reg('STYLE', 'AcDbTextStyleTableRecord', 'Standard', [70, 0, 40, 0, 41, 1, 50, 0, 71, 0, 42, .15, 3, 'arial.ttf', 4, ''], 5, ESTILO)]),
+      ...tab('VIEW', []), ...tab('UCS', []), ...tab('APPID', [reg('APPID', 'AcDbRegAppTableRecord', 'ACAD', [70, 0])]),
+      ...tab('DIMSTYLE', [reg('DIMSTYLE', 'AcDbDimStyleTableRecord', 'GERADOR', [70, 0, 40, 1, 41, .1, 42, .05, 44, .05, 140, .12, 142, .06, 147, .05, 73, 0, 74, 0, 75, 1, 76, 1, 77, 1, 78, 0, 271, 2, 277, 2, 278, 44, 340, ESTILO], 105)], [100, 'AcDbDimStyleTable', 71, 0]),
+      ...tab('BLOCK_RECORD', todos.map(([n, q]) => reg('BLOCK_RECORD', 'AcDbBlockTableRecord', n, [], 5, q.rec)))
+    ];
+    const defs = todos.flatMap(([n, q]) => { const p = q.papel ? [67, 1] : []; return [0, 'BLOCK', 5, novo(), 330, q.rec, 100, 'AcDbEntity', ...p, 8, '0', 100, 'AcDbBlockBegin', 2, n, 70, q.anonimo ? 1 : 0, 10, 0, 20, 0, 30, 0, 3, n, 1, '', ...q.o, 0, 'ENDBLK', 5, novo(), 330, q.rec, 100, 'AcDbEntity', ...p, 8, '0', 100, 'AcDbBlockEnd']; });
+    const RD = novo(), RG = novo(), RP = novo(), objetos = [0, 'DICTIONARY', 5, RD, 330, 0, 100, 'AcDbDictionary', 281, 1, 3, 'ACAD_GROUP', 350, RG, 3, 'ACAD_PLOTSTYLENAME', 350, RP, 0, 'DICTIONARY', 5, RG, 330, RD, 100, 'AcDbDictionary', 281, 1,
+      0, 'ACDBDICTIONARYWDFLT', 5, RP, 330, RD, 100, 'AcDbDictionary', 281, 1, 3, 'Normal', 350, PLOT, 100, 'AcDbDictionaryWithDefault', 340, PLOT, 0, 'ACDBPLACEHOLDER', 5, PLOT, 330, RP];
+    sec('HEADER', 9, '$ACADVER', 1, 'AC1015', 9, '$DWGCODEPAGE', 3, 'ANSI_1252', 9, '$INSUNITS', 70, 6, 9, '$MEASUREMENT', 70, 1, 9, '$LUNITS', 70, 2, 9, '$LUPREC', 70, 2, 9, '$LTSCALE', 40, 1, 9, '$DIMSTYLE', 2, 'GERADOR',
+      9, '$EXTMIN', 10, num(ext.x0), 20, num(ext.y0), 30, 0, 9, '$EXTMAX', 10, num(ext.x1), 20, num(ext.y1), 30, 0, 9, '$HANDSEED', 5, novo());
+    sec('CLASSES'); sec('TABLES', ...tabelas); sec('BLOCKS', ...defs); sec('ENTITIES', ...D.o); sec('OBJECTS', ...objetos); s.push(0, 'EOF');
+    let t = ''; for (let i = 0; i < s.length; i += 2) t += String(s[i]).padStart(3) + '\r\n' + s[i + 1] + '\r\n';
+    const u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i);
+    return u;
+  }
+
+  const api = { gerarDXF, contornos, CAMADAS };
+  if (no) module.exports = api; else raiz.PlantaDXF = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>
@@ -2517,7 +2714,7 @@ precision mediump float; void main(){}`;
   const A = window.Plantas.acervo({ getItem: k => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v) }, { novoId: window.Obra.novoId, Link: window.Link });
   const SEM_LUGAR = 'Não consegui salvar neste aparelho. Baixe uma cópia ou compartilhe a planta para não perder.';
   let nomeAtual = '', preco = { uf, porM2 }, avisouFalha = false; // preco: o da planta aberta; o formulário pode ter outro, para a próxima
-  function guardar() { preco = { uf, porM2 }; if (!planta.comodos.length && !A.achar(obraId)) return; /* terreno vazio só entra em Minhas plantas depois do primeiro cômodo */ const ok = A.salvar(obraId, { nome: nomeAtual, planta, uf, porM2 }); if (!ok && !avisouFalha) { avisouFalha = true; setTimeout(() => avisar(SEM_LUGAR)); } }
+  function guardar() { preco = { uf, porM2 }; if (!planta.comodos.length && !A.achar(obraId)) return; /* terreno vazio só entra em Minhas plantas depois do primeiro cômodo */ const ok = A.salvar(obraId, { nome: nomeAtual, planta, uf, porM2, cliente: dadosPdf.cliente, local: dadosPdf.local }); if (!ok && !avisouFalha) { avisouFalha = true; setTimeout(() => avisar(SEM_LUGAR)); } }
   /* Custo por m²: vem do estado escolhido ou é digitado (uf vazio). */
   const C = window.Custos;
   const ufs = () => `<option value="">Outro valor</option>` + C.LISTA.map(([u, n]) => `<option value="${u}"${u === uf ? ' selected' : ''}>${esc(n)}</option>`).join('');
@@ -3016,18 +3213,45 @@ precision mediump float; void main(){}`;
   };
 
   /* PDF */
-  let dadosPdf = { nome: '', local: '' };
+  let dadosPdf = { nome: '', local: '', cliente: '' };
+  // A marca vale para todas as plantas e não vai no link nem na cópia.
+  const MARCA = 'gerador-de-plantas-marca', fPdf = $('#formPdf').elements;
+  let marca = { nome: '', contato: '', logo: '' }, logoNova = '';
+  try { const m = JSON.parse(localStorage.getItem(MARCA)); for (const k in marca) if (m && typeof m[k] === 'string') marca[k] = m[k]; } catch (e) { /* sem marca guardada */ }
+  function pintarLogo() { const i = $('#verLogo'); i.hidden = $('#tirarLogo').hidden = !logoNova; if (logoNova) i.src = logoNova; else i.removeAttribute('src'); $('#porLogo').textContent = logoNova ? 'Trocar imagem' : 'Escolher imagem'; }
+  $('#porLogo').onclick = () => $('#arqLogo').click();
+  $('#tirarLogo').onclick = () => { logoNova = ''; pintarLogo(); $('#porLogo').focus(); };
+  $('#arqLogo').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const url = URL.createObjectURL(f), i = new Image();
+    try {
+      i.src = url; await i.decode(); const w = i.naturalWidth || 600, h = i.naturalHeight || 300, k = Math.min(1, 900 / w, 450 / h), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, c.width, c.height);
+      const j = c.toDataURL('image/jpeg', .92); if (!window.PlantaPDF.lerLogo(j)) throw new Error('imagem'); logoNova = j; pintarLogo();
+    } catch (err) { $('#notaLogo').textContent = 'Não consegui abrir esta imagem. Use PNG ou JPG.'; return; } finally { URL.revokeObjectURL(url); }
+    $('#notaLogo').textContent = '';
+  };
   $('#abrirPdf').onclick = () => {
     if (!planta.comodos.some(c => !M.aberto(c))) return avisar('Adicione um cômodo antes de baixar o PDF.');
-    const f = $('#formPdf').elements; f.nome.value = dadosPdf.nome; f.local.value = dadosPdf.local; $('#dlgPdf').showModal();
+    for (const k of ['nome', 'local', 'cliente']) fPdf[k].value = dadosPdf[k];
+    fPdf.autor.value = marca.nome; fPdf.contato.value = marca.contato; logoNova = marca.logo; $('#notaLogo').textContent = ''; pintarLogo(); $('#marcaPdf').open = !(marca.nome || marca.contato || marca.logo); $('#dlgPdf').showModal();
   };
   $('#fecharPdf').onclick = () => $('#dlgPdf').close();
   $('#formPdf').onsubmit = () => {
-    const f = $('#formPdf').elements; dadosPdf = { nome: f.nome.value, local: f.local.value };
+    dadosPdf = { nome: fPdf.nome.value, local: fPdf.local.value, cliente: fPdf.cliente.value }; guardar();
+    marca = { nome: fPdf.autor.value.trim(), contato: fPdf.contato.value.trim(), logo: logoNova };
+    let guardou = true; try { localStorage.setItem(MARCA, JSON.stringify(marca)); } catch (e) { guardou = false; }
     try {
-      baixar(window.PlantaPDF.gerarPDF(planta, { porM2, uf, ...dadosPdf }), 'application/pdf', window.PlantaPDF.nomeArquivo(dadosPdf.nome));
-      avisar('PDF gerado. Veja na pasta de downloads.');
+      baixar(window.PlantaPDF.gerarPDF(planta, { porM2, uf, ...dadosPdf, marca }), 'application/pdf', window.PlantaPDF.nomeArquivo(dadosPdf.nome));
+      avisar(guardou ? 'PDF gerado. Veja na pasta de downloads.' : 'PDF gerado, mas não consegui guardar sua marca neste aparelho.');
     } catch (e) { console.error(e); avisar('Não consegui gerar o PDF desta planta.'); }
+  };
+
+  $('#baixarDxf').onclick = () => {
+    if (!planta.comodos.some(c => !M.aberto(c))) return avisar('Adicione um cômodo antes de baixar o DXF.');
+    const nome = nomeAtual || planta.titulo || '';
+    try { baixar(window.PlantaDXF.gerarDXF(planta, { nome }), 'application/dxf', window.PlantaPDF.nomeArquivo(nome).replace(/pdf$/, 'dxf')); avisar('DXF baixado, em metros. Abra no AutoCAD ou importe no Revit.'); }
+    catch (e) { console.error(e); avisar('Não consegui gerar o DXF desta planta.'); }
   };
 
   /* compartilhar: a planta vai inteira no endereço */
@@ -3057,13 +3281,13 @@ precision mediump float; void main(){}`;
     planta = r.planta; uf = r.uf; porM2 = r.porM2; obraId = window.Obra.novoId(); nomeAtual = nome; zerar(); guardar(); ir('editor');
   }
   function zerar() {
-    feitos = []; desfeitos = []; sel = null; opcaoAtual++; dadosPdf = { nome: nomeAtual, local: '' }; dadosCalc = { ...dadosCalc, nome: '' }; preco = { uf, porM2 };
+    feitos = []; desfeitos = []; sel = null; opcaoAtual++; dadosPdf = { nome: nomeAtual, local: '', cliente: '' }; dadosCalc = { ...dadosCalc, nome: '' }; preco = { uf, porM2 };
   }
   function carregar(id) {
     const g = A.achar(id); if (!g) return false;
     try { M.analisar(g.planta); } catch (e) { return false; }
     planta = g.planta; obraId = id; nomeAtual = g.nome || ''; uf = C.achar(g.uf) ? g.uf : ''; porM2 = uf ? C.achar(uf).valor : g.porM2 || C.achar('BR').valor;
-    zerar(); return true;
+    zerar(); dadosPdf.cliente = g.cliente || ''; dadosPdf.local = g.local || ''; return true;
   }
   function abrirSalva(id) { if (!carregar(id)) return avisar('Não consegui abrir esta planta.'); A.abrir(id); ir('editor'); }
   $('#nomePlanta').onchange = e => { nomeAtual = e.target.value.trim(); dadosPdf.nome = nomeAtual; dadosCalc.nome = ''; guardar(); pintarNome(); };
