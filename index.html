@@ -1033,6 +1033,16 @@ dialog::backdrop{background:#1d2b2880}
     return [...k, ...s];
   }
 
+  // Cômodos lado a lado, todos com a mesma profundidade.
+  const larguraFila = (is, pd) => is.reduce((s, i) => s + pd[medida(i)][1] + PAREDE, 0);
+  function fileira(is, x, W, y, pd, rnd) {
+    const min = is.map(i => pd[medida(i)][1] + PAREDE), folga = W - min.reduce((s, v) => s + v, 0); if (folga < 0) return null;
+    const peso = is.map(i => (PEQUENOS.includes(i.tipo) || i.janela === false ? .12 : 1) * (.7 + rnd() * .6)), total = peso.reduce((s, v) => s + v, 0);
+    let resta = folga; const ws = is.map((_, k) => { const m = k === is.length - 1 ? resta : Math.min(resta, r5(folga * peso[k] / total)); resta -= m; return min[k] + m; });
+    const h = Math.max(...is.map((i, k) => alturaDe(medida(i), ws[k], pd))); if (h > 480) return null;
+    return is.map((i, k) => { const c = { ...i, x, y, w: ws[k], h }; x += ws[k]; return c; });
+  }
+
   const PATIO_FRENTE = 800, PATIO = 165; // frente máxima do lote e profundidade do pátio no eixo (1,50 m livres)
   const PARTIDOS = {
     centro: {
@@ -1103,7 +1113,8 @@ dialog::backdrop{background:#1d2b2880}
     },
     integrada: {
       corredor: false, nome: 'Sala integrada',
-      texto: 'Sem corredor: os quartos abrem para a sala ou o jantar, e a cozinha fica no fundo.',
+      texto: 'Sem corredor: os quartos abrem para a sala ou o jantar.',
+      textoInv: 'Sem corredor: os quartos abrem para a sala ou o jantar, voltados para o quintal.',
       gerar(cx, wMax) {
         const { blocos, minW, entre, servico, social, pd } = cx;
         const I = plano(blocos), S = [...servico, ...social];
@@ -1148,6 +1159,46 @@ dialog::backdrop{background:#1d2b2880}
         const H = Math.max(fimDe(ca), fimDe(cs), fimDe(cb));
         if (![ca, cs, cb].every(c => esticar(c, H))) return null;
         return [...ca, ...cs, ...cb];
+      }
+    },
+    emL: {
+      corredor: true, nome: 'Casa em L',
+      texto: 'Os quartos formam uma ala para o quintal e a área social fica na frente, abraçando um jardim.',
+      textoInv: 'Os quartos formam uma ala para a rua e a área social fica no fundo, com um jardim ao lado.',
+      gerar(cx, wMax) {
+        const { blocos, minW, entre, rnd, pd } = cx, c = 115, I = plano(blocos);
+        const wi = entre(minW(tiposDe(I)), Math.min(430, wMax - c - 180)); if (!wi) return null;
+        const W = entre(wi + c + 180, Math.min(1000, wMax)); if (!W) return null;
+        const ci = coluna(I, 0, wi, 0, pd), larga = rnd() < .6; let y0 = 0;
+        if (larga) { ci[0].w = wi + c; ci[0].h = alturaDe(medida(ci[0]), wi + c, pd); y0 = ci[0].h; empilhar(ci, 0); }
+        const H = fimDe(ci); if (H - y0 < 95) return null;
+        const f = faixaSocial(cx, W, H); if (!f) return null;
+        return [...ci, { id: 'h0', tipo: 'corredor', x: wi, y: y0, w: c, h: H - y0 }, ...f];
+      }
+    },
+    pontas: {
+      corredor: false, nome: 'Quartos nas pontas',
+      texto: 'A área social fica no meio, com quartos no fundo e na frente. Dá privacidade entre eles.',
+      gerar(cx, wMax) {
+        const { blocos, entre, rnd, pd } = cx; if (blocos.length < 2) return null;
+        const corte = 1 + Math.floor(rnd() * (blocos.length - 1)), A = plano(blocos.slice(0, corte)), B = plano(blocos.slice(corte));
+        const W = entre(Math.max(larguraFila(A, pd), larguraFila(B, pd), 500), Math.min(1100, wMax)); if (!W) return null;
+        const fa = fileira(A, 0, W, 0, pd, rnd), f = fa && faixaSocial(cx, W, fa[0].h), fb = f && fileira(B, 0, W, Math.max(...f.map(c => c.y + c.h)), pd, rnd);
+        return fb && [...fa, ...f, ...fb];
+      }
+    },
+    cruzado: {
+      corredor: true, nome: 'Corredor atravessado',
+      texto: 'O corredor cruza a casa de um lado ao outro: quartos no fundo e, na frente, sala ao lado dos demais cômodos.',
+      textoInv: 'O corredor cruza a casa de um lado ao outro: quartos na frente e, no fundo, sala ao lado dos demais cômodos.',
+      gerar(cx, wMax) {
+        const { blocos, minW, entre, servico, social, rnd, pd } = cx, c = 115; if (blocos.length < 2) return null;
+        const corte = 1 + Math.floor(rnd() * (blocos.length - 1)), A = plano(blocos.slice(0, corte)), B = plano(blocos.slice(corte)), S = [...social].reverse().concat(servico);
+        const mb = larguraFila(B, pd), ms = minW(tiposDe(S)), W = entre(Math.max(larguraFila(A, pd), mb + ms), Math.min(1100, wMax)); if (!W) return null;
+        const wb = entre(mb, Math.min(W - ms, Math.max(mb, W * .62))); if (!wb) return null;
+        const fa = fileira(A, 0, W, 0, pd, rnd); if (!fa) return null; const y = fa[0].h + c, fb = fileira(B, 0, wb, y, pd, rnd); if (!fb) return null;
+        const cs = coluna(S, wb, W - wb, y, pd), alto = y + fb[0].h; if (fimDe(cs) < alto && !esticar(cs, alto)) return null;
+        return [...fa, { id: 'h0', tipo: 'corredor', x: 0, y: fa[0].h, w: W, h: c }, ...fb, ...cs];
       }
     },
     patio: {
@@ -1349,34 +1400,63 @@ dialog::backdrop{background:#1d2b2880}
       const r = ops[Math.floor(rnd() * ops.length)]; lista.push({ id: 'sc0', tipo: 'sacada', sup: 1, x: r.x, y: f, w: r.w, h: 120 });
     }
     const yF = y0 + H - sobre, gEsq = rnd() < .5;
+    // Onde a casa é recortada, a cobertura entra no recorte até encostar na parede.
+    const encosto = (x, w, fundos) => { const l = lista.filter(c => !c.sup && !aberto(c) && c.x < x + w && c.x + c.w > x).map(c => fundos ? c.y : c.y + c.h); return l.length ? fundos ? Math.min(...l) : Math.max(...l) : fundos ? y0 : yF; };
     let livreA = x0 + gLado, livreB = livreA + casaW;
     if (fechada) {
       if (wf > W || (aoLado && H < 200)) return null;
       const gx = aoLado ? gLado ? x0 : x0 + casaW : gEsq ? x0 : x0 + W - wf, h = VAGA.h + PAREDE;
-      lista.push({ id: 'g0', tipo: 'garagemF', x: gx, y: aoLado ? yF - h : yF, w: wf, h });
+      lista.push({ id: 'g0', tipo: 'garagemF', x: gx, y: aoLado ? yF - h : encosto(gx, wf), w: wf, h });
       if (!aoLado) { if (gEsq) livreA = gx + wf; else livreB = gx; }
     } else if (g) {
       const wg = sobre ? W : GARAGEM_W[pedido.vagas];
       if (wg > pedido.frente || wg < GARAGEM_W[pedido.vagas]) return null; // garagem mais larga que o terreno
       const vv = pedido.andares === 2 && pedido.varanda && !aoLado ? 220 : 0; // casa de dois andares é estreita: a garagem passa para fora dela e deixa lugar para a varanda
       const gx = lim(gEsq ? Math.min(x0, x0 + W - vv - wg) : Math.max(x0 + W - wg, x0 + vv), 0, pedido.frente - wg);
-      lista.push({ id: 'g0', tipo: 'garagem', x: gx, y: yF, w: wg, h: 500 });
+      lista.push({ id: 'g0', tipo: 'garagem', x: gx, y: sobre ? yF : encosto(gx, wg), w: wg, h: 500 });
       if (gEsq) livreA = Math.max(livreA, gx + wg); else livreB = Math.min(livreB, gx);
     }
     if (pedido.varanda) {
       const wv = Math.min(450, livreB - livreA - (gm && colada ? 300 : 0));
       if (wv < 180) return null;
-      lista.push({ id: 'v0', tipo: 'varanda', x: g && !aoLado && !gEsq ? livreB - wv : livreA, y: yF, w: wv, h: Math.min(200, recuo) });
+      const vx = g && !aoLado && !gEsq ? livreB - wv : livreA; lista.push({ id: 'v0', tipo: 'varanda', x: vx, y: sobre ? yF : encosto(vx, wv), w: wv, h: Math.min(200, recuo) });
       if (g && !aoLado && !gEsq) livreB -= wv; else livreA += wv;
     }
     if (gm) {
       const [a, b] = colada ? [livreA, livreB] : [x0 + gLado, x0 + gLado + casaW], wg = r5(Math.min(450, b - a)); if (wg < 280) return null;
-      lista.push({ id: 'o0', tipo: 'gourmet', x: r5(a + (b - a - wg) * [0, .5, 1][Math.floor(rnd() * 3)]), y: colada ? yF : y0 - GOURMET_P, w: wg, h: GOURMET_P });
+      const ox = r5(a + (b - a - wg) * [0, .5, 1][Math.floor(rnd() * 3)]); lista.push({ id: 'o0', tipo: 'gourmet', x: ox, y: colada ? encosto(ox, wg) : encosto(ox, wg, true) - GOURMET_P, w: wg, h: GOURMET_P });
     }
     return lista;
   }
 
-  const assinatura = p => p.partido + (p.invY ? '^' : '') + ':' + p.posicao;
+  /* ---------- semelhança entre plantas ----------
+   * retrato: a casa vista em uma grade de 14 × 14, só com o uso de cada ponto. Espelhar, mudar a casa de lugar no lote ou esticar um pouco não a torna outra. */
+  const GRADE = 14, USO = { sala: 'S', jantar: 'S', cozinha: 'K', lavanderia: 'V', despensa: 'V', quarto: 'Q', suite: 'D', closet: 'D', banho: 'B', banhoS: 'B', lavabo: 'B', corredor: 'C', escada: 'E', garagemF: 'G' };
+  function retrato(planta) {
+    return pisos(planta).map(p => {
+      const cs = p.comodos.filter(c => !aberto(c) && c.tipo !== 'garagemF'), x0 = Math.min(...cs.map(c => c.x)), x1 = Math.max(...cs.map(c => c.x + c.w)), y0 = Math.min(...cs.map(c => c.y)), y1 = Math.max(...cs.map(c => c.y + c.h)); let s = '';
+      for (let j = 0; j < GRADE; j++) for (let i = 0; i < GRADE; i++) { const x = x0 + (i + .5) * (x1 - x0) / GRADE, y = y0 + (j + .5) * (y1 - y0) / GRADE, c = cs.find(c => x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h); s += c ? USO[c.tipo] || 'X' : '.'; }
+      return s;
+    });
+  }
+  // De 0 (mesma planta) a 1 (nada em comum), no espelho em que mais se parecem.
+  function diferenca(a, b) {
+    if (a.length !== b.length) return 1; let menor = 1;
+    for (const ex of [0, 1]) for (const ey of [0, 1]) {
+      let d = 0; for (let k = 0; k < a.length; k++) for (let j = 0; j < GRADE; j++) for (let i = 0; i < GRADE; i++) if (a[k][j * GRADE + i] !== b[k][(ey ? GRADE - 1 - j : j) * GRADE + (ex ? GRADE - 1 - i : i)]) d++;
+      menor = Math.min(menor, d / (a.length * GRADE * GRADE));
+    }
+    return menor;
+  }
+  // Ordem aproximada dos cômodos, sem contar o espelho: separa as variações durante o sorteio.
+  function arranjo(planta) {
+    const l = pisos(planta).map(p => {
+      const cs = p.comodos.filter(c => !aberto(c)), x0 = Math.min(...cs.map(c => c.x)), W = Math.max(...cs.map(c => c.x + c.w)) - x0, y0 = Math.min(...cs.map(c => c.y)), H = Math.max(...cs.map(c => c.y + c.h)) - y0;
+      const de = ex => cs.map(c => { const x = Math.floor((c.x + c.w / 2 - x0) / W * 2.99), y = Math.floor((c.y + c.h / 2 - y0) / H * 3.99); return c.tipo.slice(0, 3) + (c.tipo === 'banhoS' ? 'S' : '') + (ex ? 2 - x : x) + y; }).sort().join('');
+      return [de(0), de(1)];
+    });
+    const a = l.map(x => x[0]).join('/'), b = l.map(x => x[1]).join('/'); return planta.partido + (a < b ? a : b);
+  }
 
   // O que se pode sortear para este pedido: posições no lote e jeitos de organizar a casa.
   function possiveis(pedido) {
@@ -1439,7 +1519,8 @@ dialog::backdrop{background:#1d2b2880}
   }
 
   const NOTA_MINIMA = 45;
-  function* gerarPassos(pedidoBruto, semente = 1, amostras = 1500) {
+  // vistas: retratos das plantas já mostradas. As novas precisam ser diferentes delas. esgotou: não há mais o que mostrar.
+  function* gerarPassos(pedidoBruto, semente = 1, amostras = 1500, vistas = []) {
     const pedido = normalizar(pedidoBruto), { posicoes, nomes } = possiveis(pedido);
     let resultado = [], usado = pedido.padrao;
     for (const padrao of ORDEM_PADRAO.slice(ORDEM_PADRAO.indexOf(pedido.padrao))) {
@@ -1448,35 +1529,54 @@ dialog::backdrop{background:#1d2b2880}
         const nome = nomes[k];
         for (let i = 0; i < amostras * (PARTIDOS[nome].andares ? MAIS_SORTEIOS : 1); i++) {
           const casa = sortear(pedido, pd, nome, posicoes, rnd), t = casa && tentar(pedido, casa, nome, alvo, padrao, rnd); if (!t) continue;
-          const { planta, an } = t, s = assinatura(planta), nota = an.nota + an.notas.economia / 1000;
+          const { planta, an } = t, s = arranjo(planta), nota = an.nota + an.notas.economia / 1000;
           if (!melhores[s] || nota > melhores[s].v) melhores[s] = { v: nota, nota: an.nota, planta };
         }
         yield { feito: k + 1, total: nomes.length };
       }
-      resultado = escolher(Object.values(melhores)); usado = padrao;
+      const l = escolher(Object.values(melhores), vistas); if (l.length > resultado.length) { resultado = l; usado = padrao; }
       if (resultado.length >= 2) break;
     }
-    return { plantas: resultado, padraoUsado: usado, pedido };
+    return { plantas: resultado, padraoUsado: usado, pedido, esgotou: !resultado.length && vistas.length > 0 };
   }
 
-  // Primeiro uma de cada partido, depois variações de fundo/frente, por fim outra posição no lote.
-  function escolher(lista) {
-    lista.sort((a, b) => b.v - a.v);
-    const sai = [], tem = f => sai.some(f);
-    const passar = cond => { for (const o of lista) { if (sai.length >= 6) return; if (!sai.includes(o) && o.nota >= NOTA_MINIMA && cond(o.planta)) sai.push(o); } };
-    passar(p => !tem(o => o.planta.partido === p.partido));
-    passar(p => !tem(o => o.planta.partido === p.partido && o.planta.invY === p.invY));
-    if (lista.some(o => o.planta.cima)) { const igual = (a, b) => assinatura(a) === assinatura(b); passar(p => !tem(o => igual(o.planta, p) || (o.planta.partido === p.partido && o.planta.posicao === p.posicao))); passar(p => !tem(o => igual(o.planta, p))); }
+  // Escolhe até 6 plantas boas e diferentes entre si e das já mostradas. Prefere variar o partido e o lugar no lote.
+  // confere: testes que outras partes do app acrescentam (o 3D põe "passavel": dá para andar pela casa mobiliada).
+  const IGUAL = .3, POR_PARTIDO = 50, confere = {};
+  function escolher(lista, vistas) {
+    lista.sort((a, b) => b.v - a.v); const conta = {};
+    const cands = lista.filter(o => o.nota >= NOTA_MINIMA && (conta[o.planta.partido] = (conta[o.planta.partido] || 0) + 1) <= POR_PARTIDO);
+    for (const o of cands) { o.r = retrato(o.planta); o.longe = vistas.reduce((m, v) => Math.min(m, diferenca(o.r, v)), 1); }
+    const sai = [], usos = {}, limite = cands.some(o => o.planta.cima) ? 3 : 2; // no máximo 2 casas do mesmo jeito por vez
+    while (sai.length < 6) {
+      let melhor = null;
+      for (const o of cands) {
+        const p = o.planta; if (o.longe < IGUAL || usos[p.partido] >= limite) continue;
+        const v = o.v - 14 * (usos[p.partido] || 0) - 4 * (usos[p.posicao] || 0) - (usos[p.partido + p.invY] ? 3 : 0) + 15 * Math.min(.6, o.longe);
+        if (!melhor || v > melhor.valor) melhor = { o, valor: v };
+      }
+      if (!melhor) break;
+      const { o } = melhor; if (!Object.values(confere).every(f => f(o.planta))) { o.longe = 0; continue; }
+      const p = o.planta; sai.push(o); for (const k of [p.partido, p.posicao, p.partido + p.invY]) usos[k] = (usos[k] || 0) + 1;
+      for (const c of cands) c.longe = Math.min(c.longe, diferenca(c.r, o.r));
+    }
     return sai.sort((a, b) => b.v - a.v).map(o => {
       const p = o.planta, d = PARTIDOS[p.partido];
       p.titulo = d.nome + (p.invY ? ', sala para o quintal' : '');
-      p.texto = p.partido === 'integrada' && p.invY ? 'Sem corredor: os quartos abrem para a sala ou o jantar, voltados para o quintal.' : d.texto;
+      p.texto = (p.invY && d.textoInv || d.texto) + ' ' + ondeFica(p);
       return p;
     });
   }
+  // Uma frase curta que diz o que muda de uma planta para outra.
+  function ondeFica(p) {
+    const cs = tudo(p).filter(c => !aberto(c)), y0 = Math.min(...cs.map(c => c.y)), H = Math.max(...cs.map(c => c.y + c.h)) - y0;
+    const lugar = c => { const v = (c.y + c.h / 2 - y0) / H; return v < .36 ? 'no fundo' : v > .64 ? 'na frente' : 'no meio'; }, s = cs.find(c => c.tipo === 'suite') || cs.find(c => c.tipo === 'quarto'), k = cs.find(c => c.tipo === 'cozinha'); if (!s || !k) return '';
+    const a = lugar(k), b = lugar(s), nome = s.tipo === 'suite' ? 'suíte' : 'primeiro quarto';
+    return a === b ? `Cozinha e ${nome} ${a}.` : `Cozinha ${a} e ${nome} ${b}.`;
+  }
 
-  function gerar(pedido, semente, amostras) {
-    const it = gerarPassos(pedido, semente, amostras);
+  function gerar(pedido, semente, amostras, vistas) {
+    const it = gerarPassos(pedido, semente, amostras, vistas);
     let r; do r = it.next(); while (!r.done);
     return r.value;
   }
@@ -1685,7 +1785,7 @@ dialog::backdrop{background:#1d2b2880}
     return { planta: n, id: melhor.c.id, virado: !!op.virado, livre: melhor.livre, v: melhor.v };
   }
 
-  const api = { PISO, ESPELHOS, piso, pisos, tudo, temCima, escada, escadaDe, meiaBoca, trecho, noPiso, criarAndar, tirarAndar, foraDe, BANHOS, PORTAO, ehGaragem, VAGA, GARAGEM_W, vagas, EXTRAS, EXTRA_LADO, LIGA, PAREDE, JANELA_DIVISA, TIPOS, PADROES, PARTIDOS, gerar, gerarPassos, fundoMinimo, fundoMinimoPassos, montar, analisar, custo, comPorta, coberto, mudarTerreno, moverParede, espelhar, deslocar, levar, quintal, vazia, faltando, adicionar, valida, comum, sobrepoe, areaInt, menorInt, aberto, copiar, chave, normalizar, r5 };
+  const api = { confere, retrato, diferenca, IGUAL, PISO, ESPELHOS, piso, pisos, tudo, temCima, escada, escadaDe, meiaBoca, trecho, noPiso, criarAndar, tirarAndar, foraDe, BANHOS, PORTAO, ehGaragem, VAGA, GARAGEM_W, vagas, EXTRAS, EXTRA_LADO, LIGA, PAREDE, JANELA_DIVISA, TIPOS, PADROES, PARTIDOS, gerar, gerarPassos, fundoMinimo, fundoMinimoPassos, montar, analisar, custo, comPorta, coberto, mudarTerreno, moverParede, espelhar, deslocar, levar, quintal, vazia, faltando, adicionar, valida, comum, sobrepoe, areaInt, menorInt, aberto, copiar, chave, normalizar, r5 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.Motor = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -2952,7 +3052,22 @@ precision mediump float; void main(){}`;
     }
   }
 
-  const api = { volumes, Vista, ALTURAS, RAIO, obstaculos, livre, andar, chegada, rota, roteiro };
+  // Dá para ir a pé da entrada (ou da escada) a todos os cômodos, com as portas abertas e os móveis no lugar? O gerador só escolhe plantas assim.
+  function passavel(planta) {
+    return M.pisos(planta).every(p => {
+      const g = M.montar(p), z = p.andar ? M.PISO : 0, inicio = g.entrada ? g.entrada.a : p.andar ? (M.escadaDe(p) || {}).id : null; if (!inicio) return true;
+      const obs = obstaculos(volumes(p, g), (typeof module !== 'undefined' && module.exports ? require('./moveis.js') : raiz.Moveis).mobiliar(p, g).moveis, g, z), N = 8, cx = [...g.fechados, ...g.abertos.filter(M.comPorta)], ini = chegada(g, obs, g.porId[inicio]); if (!livre(obs, ini.x, ini.y)) return false;
+      const x0 = Math.min(...cx.map(c => c.x)), x1 = Math.max(...cx.map(c => c.x + c.w)), y0 = Math.min(...cx.map(c => c.y)), y1 = Math.max(...cx.map(c => c.y + c.h)), vistos = new Set(['0,0']), fila = [[0, 0]], chegou = new Set();
+      while (fila.length) {
+        const [i, j] = fila.pop(), x = ini.x + i * N, y = ini.y + j * N, c = cx.find(c => x > c.x + 25 && x < c.x + c.w - 25 && y > c.y + 25 && y < c.y + c.h - 25); if (c) chegou.add(c.id);
+        for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) { const k = a + ',' + b, X = ini.x + a * N, Y = ini.y + b * N; if (vistos.has(k) || X < x0 || X > x1 || Y < y0 || Y > y1) continue; vistos.add(k); if (livre(obs, X, Y)) fila.push([a, b]); }
+      }
+      return cx.every(c => c.tipo === 'escada' || g.isolados.includes(c.id) || chegou.has(c.id));
+    });
+  }
+  M.confere.passavel = passavel;
+
+  const api = { passavel, volumes, Vista, ALTURAS, RAIO, obstaculos, livre, andar, chegada, rota, roteiro };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.Tres = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -3430,8 +3545,8 @@ precision mediump float; void main(){}`;
     return p;
   }
   const respirar = () => new Promise(r => setTimeout(r));
-  async function rodar(p, sem, amostras, aoAndar) {
-    const it = M.gerarPassos(p, sem, amostras); let r;
+  async function rodar(p, sem, amostras, aoAndar, jaVistas) {
+    const it = M.gerarPassos(p, sem, amostras, jaVistas); let r;
     while (!(r = it.next()).done) { aoAndar?.(r.value); await respirar(); }
     return r.value;
   }
@@ -3469,14 +3584,27 @@ precision mediump float; void main(){}`;
     const ruim = campos.find(i => i.value === '' || i.validity.rangeUnderflow || i.validity.rangeOverflow || i.validity.badInput), est = $('#estado'); if (!ruim) return true;
     ruim.closest('details')?.setAttribute('open', ''); est.className = 'ruim'; est.textContent = `Confira o campo “${ruim.parentElement.firstChild.textContent.trim()}”: use um valor entre ${ruim.min.replace('.', ',')} e ${ruim.max.replace('.', ',')}.`; ir('dados'); ruim.focus(); avisar(est.textContent); return false;
   }
-  async function gerar() {
+  // As plantas já mostradas para este pedido ficam em "vistas": "Gerar outras" só traz plantas diferentes delas.
+  let vistas = [], rodada = 1;
+  async function buscar(aviso) {
+    const t0 = performance.now(); let r = null; const novas = [];
+    for (let i = 0; i < 8; i++) { // um sorteio pode trazer pouca coisa nova: tenta outros, por até 4 segundos
+      const q = await rodar(pedido, semente, 1500, aviso, [...vistas, ...novas.map(M.retrato)]);
+      if (!r || !novas.length) r = q; novas.push(...q.plantas.slice(0, 6 - novas.length));
+      if (novas.length >= 4 || (!novas.length && !vistas.length) || performance.now() - t0 > 4000) break;
+      semente++;
+    }
+    return { ...r, plantas: novas };
+  }
+  async function gerar(outras) {
     if (gerando) return;
     const est = $('#estado'), f = $('#form'); est.className = ''; est.textContent = '';
     if (!numerosCertos([...f.querySelectorAll('input[type=number]')])) return;
     gerando = true; $('#gerar').disabled = $('#outras').disabled = true;
     try {
-      usarValor(f.elements.porM2.valueAsNumber); pedido = lerForm();
-      const r = await rodar(pedido, semente, 1500, a => { est.textContent = `Comparando jeitos de organizar a casa: ${a.feito} de ${a.total}`; });
+      usarValor(f.elements.porM2.valueAsNumber); const novo = lerForm(); if (!outras || JSON.stringify(novo) !== JSON.stringify(pedido)) { vistas = []; rodada = 1; semente = 1; } else { semente++; rodada++; } pedido = novo;
+      const aviso = a => { est.textContent = `Comparando jeitos de organizar a casa: ${a.feito} de ${a.total}`; }; let r = await buscar(aviso), voltou = false;
+      if (!r.plantas.length && vistas.length) { vistas = []; rodada = 1; semente = 1; voltou = true; r = await buscar(aviso); }
       if (!r.plantas.length) {
         est.textContent = 'Não coube. Procurando o que mudar…';
         const s = await sugerir(pedido);
@@ -3485,11 +3613,11 @@ precision mediump float; void main(){}`;
         if (s.length) { est.append(document.createElement('br')); s.forEach(([t, m]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { aplicar(m); gerar(); }; est.append(b); }); }
         opcoes = []; ir('dados'); est.scrollIntoView({ block: 'center' }); return;
       }
-      opcoes = r.plantas; abertas.clear(); est.textContent = ''; pintarOpcoes(r); ir('opcoes'); $('#opTit').focus({ preventScroll: true });
+      opcoes = r.plantas; vistas.push(...opcoes.map(M.retrato)); abertas.clear(); est.textContent = ''; pintarOpcoes(r, voltou); ir('opcoes'); $('#opTit').focus({ preventScroll: true });
     } finally { gerando = false; $('#gerar').disabled = $('#outras').disabled = false; }
   }
-  $('#form').onsubmit = e => { e.preventDefault(); semente = 1; gerar(); };
-  $('#outras').onclick = () => { semente++; gerar(); };
+  $('#form').onsubmit = e => { e.preventDefault(); gerar(); };
+  $('#outras').onclick = () => gerar(true);
 
   /* ---------- opções ---------- */
   const barras = n => '<div class="barras">' + Object.keys(NOTAS).map(k => `<span>${NOTAS[k]}</span><i><b class="${n[k] < 50 ? 'bai' : n[k] < 75 ? 'med' : ''}" style="width:${n[k]}%"></b></i><span>${n[k]}</span>`).join('') + '</div>';
@@ -3498,10 +3626,10 @@ precision mediump float; void main(){}`;
   // Uma miniatura por andar, lado a lado.
   const miniaturas = (p, a, nome) => { const l = M.pisos(p).map((v, i) => D.desenhar(v, a.pisos[i], { mini: true, titulo: 'Miniatura: ' + nome + (p.cima ? ', ' + NIVEL[i].toLowerCase() : '') })); return p.cima ? '<div class="dupla">' + l.map((s, i) => `<div>${s}<span>${NIVEL[i]}</span></div>`).join('') + '</div>' : l[0]; };
 
-  function pintarOpcoes(r) {
+  function pintarOpcoes(r, voltou) {
     const nomes = { compacta: 'Compacta', confortavel: 'Confortável', ampla: 'Ampla' }, n = opcoes.length;
-    $('#opTit').textContent = n === 1 ? '1 planta para o seu terreno' : n + ' plantas para o seu terreno';
-    $('#opSub').textContent = (r.padraoUsado !== r.pedido.padrao ? `No tamanho ${nomes[r.pedido.padrao]} quase nada coube, então usei o tamanho ${nomes[r.padraoUsado]}. ` : '') + 'As notas vão de 0 a 100 e servem para comparar uma opção com a outra.';
+    $('#opTit').textContent = rodada > 1 ? (n === 1 ? 'Mais 1 planta diferente' : `Mais ${n} plantas diferentes`) : n === 1 ? '1 planta para o seu terreno' : n + ' plantas para o seu terreno';
+    $('#opSub').textContent = (voltou ? 'Você já viu todas as plantas diferentes que encontrei para este pedido, então voltei para as primeiras. Para ver outras, mude o terreno, os cômodos ou o tamanho. ' : '') + (r.padraoUsado !== r.pedido.padrao ? rodada > 1 ? `Estas são do tamanho ${nomes[r.padraoUsado]}, para trazer opções novas. ` : `No tamanho ${nomes[r.pedido.padrao]} quase nada coube, então usei o tamanho ${nomes[r.padraoUsado]}. ` : '') + 'As notas vão de 0 a 100 e servem para comparar uma opção com a outra.';
     $('#cartoes').innerHTML = opcoes.map((p, i) => {
       const a = M.analisar(p), av = a.avisos.find(x => x.nivel === 'alerta') || a.avisos[0];
       return `<article class="cartao"><div class="fig">${miniaturas(p, a, p.titulo)}<div class="foto" data-foto="${i}"></div></div><div><h2>${esc(p.titulo)}</h2><p>${esc(p.texto)} ${posTexto[p.posicao]} ${fundoTexto(p)}</p></div><p class="num">${precoOpcao(p)}</p>${barras(a.notas)}${av ? `<p>Atenção: ${esc(av.titulo.charAt(0).toLowerCase() + av.titulo.slice(1))}.</p>` : ''}<button type="button" class="pri" data-i="${i}">Editar esta planta</button></article>`;
