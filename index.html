@@ -71,6 +71,10 @@ details{margin-top:16px}summary{cursor:pointer;min-height:32px}
 .acao{border-top:1px solid var(--linha);padding-top:20px;display:flex;flex-wrap:wrap;align-items:center;gap:14px}
 .acao .ruim{color:var(--erro)}
 #estado button{margin:8px 8px 0 0}
+.dicas{margin:18px 0 20px;padding:14px 16px;border:1px solid var(--linha);border-radius:10px;background:var(--papel)}
+.dicas[hidden]{display:none}
+.dicas p{margin:0 0 8px}
+.dicas button{margin:0 8px 8px 0}
 @media(min-width:860px){form{grid-template-columns:repeat(3,minmax(0,1fr))}.acao{grid-column:1/-1}}
 .cab{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:14px}
 .cartoes{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;margin-top:22px}
@@ -303,6 +307,7 @@ dialog::backdrop{background:#1d2b2880}
 
   <section id="opcoes" class="faixa" hidden>
     <div class="cab"><div><h1 id="opTit" tabindex="-1"></h1><p class="sub" id="opSub"></p></div><button type="button" id="outras">Gerar outras</button></div>
+    <div id="dicas" class="dicas" role="status" hidden></div>
     <div class="cartoes" id="cartoes"></div>
   </section>
 
@@ -3551,8 +3556,8 @@ precision mediump float; void main(){}`;
     return r.value;
   }
 
-  // Quando nada cabe, testa mudanças simples e só sugere as que funcionam.
-  async function sugerir(p) {
+  // Mudanças simples que se pode propor, das mais leves para as que mexem mais na casa.
+  function ideiasPara(p) {
     const ideias = [];
     if (p.vagas && p.garagem === 'fechada') ideias.push(['Garagem aberta, só coberta', { garagem: 'aberta' }]);
     if (p.gourmet) ideias.push(['Tirar a área gourmet', { gourmet: false }]);
@@ -3570,9 +3575,33 @@ precision mediump float; void main(){}`;
     if (p.escritorio) ideias.push(['Tirar o escritório', { escritorio: false }]);
     if (p.suites) ideias.push(['Ter uma suíte a menos', { suites: p.suites - 1, banhos: Math.max(1, p.banhos) }]);
     if (p.quartos > 1) ideias.push(['Ter um quarto a menos', { quartos: p.quartos - 1, suites: Math.min(p.suites, p.quartos - 1) }]);
+    return ideias;
+  }
+  // Quando nada cabe, testa as mudanças e só sugere as que funcionam.
+  async function sugerir(p) {
     const bons = [];
-    for (const [t, m] of ideias) { if ((await rodar({ ...p, ...m }, 1, 700)).plantas.length) bons.push([t, m]); if (bons.length === 3) break; }
+    for (const [t, m] of ideiasPara(p)) { if ((await rodar({ ...p, ...m }, 1, 700)).plantas.length) bons.push([t, m]); if (bons.length === 3) break; }
     return bons;
+  }
+  // Variedade: na casa térrea, quantos jeitos de organizar; com primeiro andar, quantas plantas (só há dois jeitos).
+  const variedade = l => l.some(p => p.cima) ? l.length : new Set(l.map(p => p.partido)).size;
+  // Quando saem poucas opções, ou todas do mesmo jeito, procura mudanças que tragam mais variedade. Roda com as opções já na tela.
+  let vezDica = 0;
+  async function dicas(feita) {
+    const vez = ++vezDica, el = $('#dicas'), p = pedido, dois = p.andares === '2', nome = n => dois ? n === 1 ? '1 planta' : n + ' plantas' : n === 1 ? '1 jeito' : n + ' jeitos';
+    const botao = (t, f) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { if (!gerando) f(); }; return b; };
+    const pintar = (texto, bs) => { el.replaceChildren(); if (feita) { const l = document.createElement('p'); l.append(`Mudança feita: ${feita.t}. `, botao('Desfazer', () => { aplicar(feita.volta); gerar(); })); el.append(l); } if (texto) { const l = document.createElement('p'); l.textContent = texto; el.append(l, ...bs); } el.hidden = !el.childNodes.length; };
+    pintar(''); if (rodada > 1 ? opcoes.length > 2 : variedade(opcoes) > 2) return;
+    pintar('Procurando mudanças que trazem mais variedade…', []);
+    const medir = async m => variedade((await rodar({ ...p, ...m }, 1, 700)).plantas), t0 = performance.now(), bons = [], base = Math.max(await medir({}), rodada > 1 ? 0 : variedade(opcoes));
+    const ideias = ideiasPara(p).filter(([, m]) => !m.andares); if (p.padrao !== 'compacta') ideias.unshift(['Usar o tamanho Compacta', { padrao: 'compacta' }]);
+    for (const [t, m] of ideias) {
+      if (vez !== vezDica) return; if (bons.filter(b => b.n > base + 1).length === 3 || performance.now() - t0 > 8000) break;
+      const n = await medir(m); if (n > base) bons.push({ t, m, n });
+    }
+    if (vez !== vezDica) return; bons.sort((a, b) => b.n - a.n);
+    if (!bons.length) return pintar(rodada > 1 ? '' : 'Neste terreno há pouca variedade para este pedido. Testei mudanças simples nos cômodos e nenhuma trouxe mais.', []);
+    pintar(`Com este pedido, há pouca variedade: ${nome(base)}${dois ? '' : ' de organizar a casa'} no primeiro sorteio. Estas mudanças trazem mais:`, bons.slice(0, 3).map(({ t, m, n }) => botao(`${t} (${nome(n)})`, () => { const volta = {}; for (const k in m) volta[k] = p[k]; aplicar(m); gerar(false, { t: t.charAt(0).toLowerCase() + t.slice(1), volta }); })));
   }
   function aplicar(m) {
     const f = $('#form').elements;
@@ -3587,17 +3616,18 @@ precision mediump float; void main(){}`;
   // As plantas já mostradas para este pedido ficam em "vistas": "Gerar outras" só traz plantas diferentes delas.
   let vistas = [], rodada = 1;
   async function buscar(aviso) {
-    const t0 = performance.now(); let r = null; const novas = [];
-    for (let i = 0; i < 8; i++) { // um sorteio pode trazer pouca coisa nova: tenta outros, por até 4 segundos
+    const t0 = performance.now(), limite = pedido.andares === '2' ? 3 : 2, sobras = []; let r = null; const novas = [];
+    for (let i = 0; i < (vistas.length ? 8 : 4); i++) { // um sorteio pode trazer pouca coisa nova: tenta outros, por até 4 segundos
       const q = await rodar(pedido, semente, 1500, aviso, [...vistas, ...novas.map(M.retrato)]);
-      if (!r || !novas.length) r = q; novas.push(...q.plantas.slice(0, 6 - novas.length));
+      if (!r || !novas.length) r = q; for (const p of q.plantas) if (novas.length < 6) (novas.filter(x => x.partido === p.partido).length < limite ? novas : sobras).push(p); // sem juntar muitas casas do mesmo jeito
       if (novas.length >= 4 || (!novas.length && !vistas.length) || performance.now() - t0 > 4000) break;
       semente++;
     }
+    for (const p of sobras) if (novas.length < 3 && novas.every(x => M.diferenca(M.retrato(x), M.retrato(p)) >= M.IGUAL)) novas.push(p);
     return { ...r, plantas: novas };
   }
-  async function gerar(outras) {
-    if (gerando) return;
+  async function gerar(outras, feita) {
+    if (gerando) return; vezDica++;
     const est = $('#estado'), f = $('#form'); est.className = ''; est.textContent = '';
     if (!numerosCertos([...f.querySelectorAll('input[type=number]')])) return;
     gerando = true; $('#gerar').disabled = $('#outras').disabled = true;
@@ -3613,7 +3643,7 @@ precision mediump float; void main(){}`;
         if (s.length) { est.append(document.createElement('br')); s.forEach(([t, m]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { aplicar(m); gerar(); }; est.append(b); }); }
         opcoes = []; ir('dados'); est.scrollIntoView({ block: 'center' }); return;
       }
-      opcoes = r.plantas; vistas.push(...opcoes.map(M.retrato)); abertas.clear(); est.textContent = ''; pintarOpcoes(r, voltou); ir('opcoes'); $('#opTit').focus({ preventScroll: true });
+      opcoes = r.plantas; vistas.push(...opcoes.map(M.retrato)); abertas.clear(); est.textContent = ''; pintarOpcoes(r, voltou); ir('opcoes'); $('#opTit').focus({ preventScroll: true }); dicas(feita);
     } finally { gerando = false; $('#gerar').disabled = $('#outras').disabled = false; }
   }
   $('#form').onsubmit = e => { e.preventDefault(); gerar(); };
