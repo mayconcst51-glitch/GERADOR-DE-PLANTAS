@@ -97,7 +97,7 @@ details{margin-top:16px}summary{cursor:pointer;min-height:32px}
 .mesa{max-width:1400px;margin:0 auto;padding:0 18px 24px;display:grid;gap:20px}
 .folha{position:relative;background:var(--papel);border:1px solid var(--linha);border-radius:12px;padding:10px;min-width:0}
 #tela svg{display:block;width:100%;max-height:78vh;user-select:none;-webkit-user-select:none}
-#tela .com,#tela .abr{cursor:pointer}
+#tela .com,#tela .abr,#tela .gira{cursor:pointer}#tela .mob{cursor:grab}#tela .mob.sel,#tela .gira{touch-action:none}#tela .mob:focus{outline:none}#tela .mob:focus-visible{stroke:#1d2b26;stroke-width:5}
 #tela .com.sel{cursor:move;touch-action:none}
 #tela .alca,#tela .corte{touch-action:none}#tela .corte:focus{outline:none}#tela .corte:focus-visible circle{stroke:#1d2b26;stroke-width:9}
 .dupla{display:grid;grid-template-columns:1fr 1fr;gap:6px;min-height:0;height:100%}.dupla>div{display:flex;flex-direction:column;min-height:0;min-width:0;text-align:center;font-size:12px;color:var(--suave)}.dupla svg{flex:1;min-height:0;width:100%}
@@ -2112,6 +2112,8 @@ dialog::backdrop{background:#1d2b2880}
       if (a.lado) a.lado = a.lado === 'L' ? 'O' : a.lado === 'O' ? 'L' : a.lado;
       if (a.t !== undefined && horizontais.has(k)) a.t = 1 - a.t;
       if (a.inv !== undefined && horizontais.has(k)) a.inv = !a.inv;
+      const cm = k.startsWith('m:') && planta.comodos.find(c => c.id === k.slice(2)); // móveis arrumados à mão: [tipo, l, p, virada, lado, u, afast]
+      if (cm) for (const q of a.l) if (q[4] === 'L' || q[4] === 'O') q[4] = q[4] === 'L' ? 'O' : 'L'; else { q[5] = Math.round((cm.w - (aberto(cm) ? 28 : PAREDE) - q[5] - q[1]) * 10) / 10; q[3] = q[3] ? 0 : 1; }
       troca[nk] = a;
     }
     n.ajustes = troca; n.espelho = !n.espelho; if (n.cortes && n.cortes.x !== undefined) n.cortes.x = n.lote.L - n.cortes.x;
@@ -2507,6 +2509,18 @@ dialog::backdrop{background:#1d2b2880}
     return raiz.Simbolos.naPlanta(m).map(q => q.p ? `<path d="M${q.p.map(p => p.map(n => +n.toFixed(1))).join('L')}${q.f ? 'Z' : ''}" fill="${q.c ? '#fffffb' : 'none'}"${q.c ? ' fill-opacity=".8"' : ''}/>` : `<circle cx="${+q.o[0].toFixed(1)}" cy="${+q.o[1].toFixed(1)}" r="${q.r}" fill="none"/>`).join('');
   }
 
+  // Área que se toca em cada móvel. O escolhido ganha contorno, setas do teclado e o botão de girar.
+  const caixaMovel = m => ({ x0: Math.min(...m.corpos.map(c => c.x0)), x1: Math.max(...m.corpos.map(c => c.x1)), y0: Math.min(...m.corpos.map(c => c.y0)), y1: Math.max(...m.corpos.map(c => c.y1)) });
+  const chaveMovel = m => 'mv:' + m.comodo + ':' + m.i, seMexe = m => m.i !== undefined && m.corpos.length;
+  function toqueMovel(m, op, lote) {
+    const k = chaveMovel(m), on = op.sel === k, b = caixaMovel(m), esc1 = op.escala || 2, e = [b.x1 - b.x0, b.y1 - b.y0].map(t => Math.max(0, Math.min(on ? 60 : 12, (40 * esc1 - t) / 2)));
+    const area = ret(b.x0 - e[0], b.y0 - e[1], b.x1 - b.x0 + 2 * e[0], b.y1 - b.y0 + 2 * e[1], `fill="transparent" data-m="${k}" class="mob${on ? ' sel' : ''}"${on ? ` tabindex="0" role="button" aria-label="${esc(m.nome)}: setas movem, R gira"` : ''}`);
+    if (!on) return area;
+    const r = 13 * esc1, x = Math.min(lote.L + 60, Math.max(-60, b.x1 + r * 1.3)), y = Math.max(-60, b.y0 - r * 1.3);
+    return ret(b.x0 - 3, b.y0 - 3, b.x1 - b.x0 + 6, b.y1 - b.y0 + 6, 'fill="#0b6b5722" stroke="#0b6b57" stroke-width="6" pointer-events="none"') + area +
+      `<g class="gira" data-gira="1"><title>Girar</title><circle cx="${x}" cy="${y}" r="${r * 1.6}" fill="transparent"/><circle cx="${x}" cy="${y}" r="${r}" fill="#0b6b57" stroke="#fff" stroke-width="${r * .16}"/><path transform="translate(${x} ${y}) scale(${r / 13})" d="M5.5,-3.5A6.5,6.5 0 1 0 6.5,1.5M6.2,-7.5V-3H1.7" fill="none" stroke="#fff" stroke-width="2"/></g>`;
+  }
+
   function rotulo(c, mini, moveis, g) {
     if (mini) return '';
     const e = M.aberto(c) ? 0 : T, w = c.w - e, h = c.h - e, deitar = h > w * 1.6 && w < 170, L = deitar ? h : w, A = deitar ? w : h;
@@ -2590,6 +2604,7 @@ dialog::backdrop{background:#1d2b2880}
         const x0 = Math.min(...cs.map(c => c.x)), x1 = Math.max(...cs.map(c => c.x + c.w)), y0 = Math.min(...cs.map(c => c.y)), y1 = Math.max(...cs.map(c => c.y + c.h));
         s.push(cota(x0, -40, x1, -40, met(x1 - x0 + T) + ' m'), cota(-40, y0, -40, y1, met(y1 - y0 + T) + ' m'));
       }
+      if (op.mexer) for (const m of op.moveis || []) if (seMexe(m) && chaveMovel(m) !== op.sel) s.push(toqueMovel(m, op, planta.lote));
       for (const p of [...g.passagens, ...g.janelas]) s.push(vao(p, `fill="${op.sel === p.k ? '#0b6b5755' : 'transparent'}" stroke="${op.sel === p.k ? '#0b6b57' : 'none'}" stroke-width="5" data-k="${p.k}" class="abr"`, 4).replace(/x="([-\d.]+)" y="([-\d.]+)" width="([-\d.]+)" height="([-\d.]+)"/, (_, x, y, w, h) => { const e = 14; return p.eixo === 'v' ? `x="${x - e}" y="${y}" width="${+w + 2 * e}" height="${h}"` : `x="${x}" y="${y - e}" width="${w}" height="${+h + 2 * e}"`; }));
       const c = planta.comodos.find(c => c.id === op.sel);
       if (c) {
@@ -2599,6 +2614,7 @@ dialog::backdrop{background:#1d2b2880}
           s.push(`<g class="alca" data-lado="${l}" style="cursor:${a ? 'ns' : 'ew'}-resize"><circle cx="${x}" cy="${y}" r="${t}" fill="transparent"/><circle cx="${x}" cy="${y}" r="${r}" fill="#0b6b57" stroke="#fff" stroke-width="${r * .16}"/><path transform="translate(${x} ${y}) rotate(${a}) scale(${r / 13})" d="M-3,-4L-7,0L-3,4M3,-4L7,0L3,4" fill="none" stroke="#fff" stroke-width="2"/></g>`);
       }
     }
+    if (!mini && op.mexer) { const m = (op.moveis || []).find(m => seMexe(m) && chaveMovel(m) === op.sel); if (m) s.push(toqueMovel(m, op, planta.lote)); } // o escolhido fica por cima de tudo
     const gN = !mini && raiz.Quadro ? raiz.Quadro.angulo(planta) : null; // seta do norte, no canto do fundo
     if (gN !== null) s.push(`<g transform="translate(${L + 46} -46)" pointer-events="none"><title>Norte</title><g transform="rotate(${gN})"><path d="M0,-22L13,26L0,16L-13,26Z" fill="#1d2b26"/></g><text x="${Math.sin(gN * Math.PI / 180) * 35}" y="${9 - Math.cos(gN * Math.PI / 180) * 35}" font-size="26" font-weight="700" text-anchor="middle" fill="#1d2b26">N</text></g>`);
     // Linhas de corte: só as pontas se arrastam; a linha deixa o toque passar para o que está embaixo.
@@ -3542,8 +3558,80 @@ dialog::backdrop{background:#1d2b2880}
     return bons;
   }
 
+  /* ---------- arrumação da pessoa ----------
+   * Ao mexer em um móvel, o cômodo inteiro fica guardado em ajustes['m:' + id] = { tipo, l: [[tipo, l, p, virada, lado, u, afast], ...] }.
+   * As medidas são a partir das paredes, para a arrumação acompanhar o cômodo. Os outros cômodos continuam automáticos. */
+  const chaveCaixas = v => v.caixas.map(q => q.map(n => typeof n === 'number' ? Math.round(n * 100) / 100 || 0 : n).join()).sort().join('|');
+  // A mesma peça vista no espelho; se ela for igual dos dois lados, ou já existir assim na lista, vale a pronta.
+  function virada(v, prontas = []) {
+    if (v.orig) return v.orig;
+    const f = ([a, b, ...r]) => [v.l - b, v.l - a, ...r], n = { ...v, caixas: v.caixas.map(f), corpos: v.corpos.map(f), livres: v.livres.map(f), orig: v }; if (v.eixoU !== undefined) n.eixoU = v.l - v.eixoU;
+    const k = chaveCaixas(n); return [v, ...prontas].find(o => o.tipo === v.tipo && o.l === v.l && o.p === v.p && chaveCaixas(o) === k) || n;
+  }
+  const daLista = (itens, t, l, p) => { for (const it of itens) { const v = it.v.find(v => v.tipo === t && v.l === l && v.p === p); if (v) return { it, v }; } return null; };
+  const anotar = (itens, q) => { const a = daLista(itens, q.v.tipo, q.v.l, q.v.p); return [q.v.tipo, q.v.l, q.v.p, a && chaveCaixas(a.v) !== chaveCaixas(q.v) ? 1 : 0, q.lado, Math.round(q.u * 10) / 10, Math.round(q.afast * 10) / 10]; };
+  function guardada(planta, c) { const a = (planta.ajustes || {})['m:' + c.id]; return a && a.tipo === c.tipo && LISTAS[c.tipo] && Array.isArray(a.l) ? a : null; }
+
+  // O que nunca pode: sair do cômodo, tapar porta ou ficar por cima de outro móvel.
+  const pode = (k, q, outros) => q.corpos.every(r => dentro(r, k.R) && !k.zonas.some(z => bate(r, z)) && !outros.some(o => o.corpos.some(s => bate(r, s))));
+  // Lugar permitido mais perto do pedido, de 5 em 5 cm. Perto da parede, encosta nela.
+  function maisPerto(k, v, lado, u, afast, outros, ate = Infinity) {
+    const h = lado === 'N' || lado === 'S', mu = (h ? k.W : k.H) - v.l, ma = (h ? k.H : k.W) - v.p; if (mu < -.01 || ma < -.01) return null;
+    const passos = (x, m) => { m = Math.max(0, m); x = Math.max(0, Math.min(m, x)); x = x < 10 ? 0 : m - x < 10 ? m : Math.round(x / 5) * 5; const l = [m]; for (let i = 0; i < m; i += 5) l.push(i); return l.map(i => [i, (i - x) ** 2]).sort((a, b) => a[1] - b[1]); };
+    let melhor = null, d = ate * ate; const as = passos(afast, ma);
+    for (const [i, du] of passos(u, mu)) { if (du >= d) break; for (const [j, da] of as) { if (du + da >= d) break; const q = por(k, v, lado, i, j); if (pode(k, q, outros)) { melhor = q; d = du + da; break; } } }
+    return melhor;
+  }
+  // Põe a arrumação guardada no cômodo de agora. Se uma parede ou porta mudou, o móvel atingido vai para o lugar livre mais perto.
+  function repor(k, c, a) {
+    const itens = LISTAS[c.tipo](true), postos = [], falta = [], resto = [], usados = new Set();
+    a.l.forEach(([t, l, p, vir, lado, u, afast], i) => {
+      const d = daLista(itens.filter(x => !usados.has(x)), t, l, p) || daLista(itens, t, l, p); if (!d) return; usados.add(d.it);
+      const v = vir ? virada(d.v, d.it.v) : d.v, nome = d.it.nome || t, q = por(k, v, lado, u, afast);
+      if (pode(k, q, postos)) postos.push({ ...q, nome, i }); else resto.push({ v, nome, lado, u, afast, i });
+    });
+    for (const r of resto) { const q = maisPerto(k, r.v, r.lado, r.u, r.afast, postos); if (q) postos.push({ ...q, nome: r.nome, i: r.i }); else falta.push(r.nome); }
+    return { postos: postos.sort((x, y) => x.i - y.i), falta };
+  }
+  const comoPostos = (k, moveis, id) => moveis.filter(m => m.comodo === id && m.i !== undefined).map(m => ({ ...por(k, m.base.v, m.base.lado, m.base.u, m.base.afast), nome: m.nome, i: m.i }));
+  /* Mexe no móvel i do cômodo id. planta: um andar só; moveis: o que mobiliar devolveu para ela.
+   * op: { dx, dy } em cm, { girar: true } ou { tirar: true }. Devolve o valor novo do ajuste, ou null se não houver lugar. */
+  function mexer(planta, g, moveis, id, i, op) {
+    const c = g.porId[id], k = contexto(c, g), itens = LISTAS[c.tipo](true), a = guardada(planta, c), l = a ? a.l.map(x => [...x]) : [], postos = comoPostos(k, moveis, id), q = postos.find(o => o.i === i); if (!q) return null;
+    for (const o of postos) l[o.i] = anotar(itens, o);
+    if (op.tirar) { l.splice(i, 1); return { tipo: c.tipo, l }; }
+    const outros = postos.filter(o => o !== q), prontas = itens.flatMap(x => x.v); let n = null;
+    if (op.girar) { // um quarto de volta por vez, em torno do meio; pula a posição que não cabe por perto
+      const b = ret(k.R, q.lado, q.u, q.u + q.v.l, q.afast, q.afast + q.v.p), x = (b.x0 + b.x1) / 2 - k.R.x0, y = (b.y0 + b.y1) / 2 - k.R.y0; let { lado, v } = q;
+      for (let t = 0; t < 3 && !n; t++) {
+        if (lado === 'L' || lado === 'O') v = virada(v, prontas); lado = { N: 'L', L: 'S', S: 'O', O: 'N' }[lado];
+        const h = lado === 'N' || lado === 'S', m = { N: y, S: k.H - y, O: x, L: k.W - x }[lado]; n = maisPerto(k, v, lado, (h ? x : y) - v.l / 2, m - v.p / 2, outros, 150);
+      }
+    } else {
+      const { dx = 0, dy = 0 } = op, h = q.lado === 'N' || q.lado === 'S'; n = maisPerto(k, q.v, q.lado, q.u + (h ? dx : dy), q.afast + { N: dy, S: -dy, O: dx, L: -dx }[q.lado], outros);
+    }
+    if (!n) return null; l[i] = anotar(itens, n); return { tipo: c.tipo, l };
+  }
+  // O que a arrumação do cômodo atrapalha. É aviso, não impede.
+  function cuidados(g, moveis, id) {
+    const k = contexto(g.porId[id], g), ps = comoPostos(k, moveis, id), sai = [], Nome = q => q.nome[0].toUpperCase() + q.nome.slice(1);
+    for (const q of ps) {
+      if (q.v.alto && q.corpos.some(r => k.luz.some(z => bate(r, z)))) sai.push(Nome(q) + ' na frente da janela.');
+      for (const o of ps) if (o !== q && q.corpos.some(r => o.livres.some(s => bate(r, s)))) sai.push(Nome(q) + ' muito perto: falta espaço para usar ' + o.nome + '.');
+      if (q.livres.some(r => !dentro(r, k.R))) sai.push(Nome(q) + ' virado para a parede, sem espaço para usar.');
+    }
+    if (!sai.length && !passa(k, ps)) sai.push('Falta passagem de uns 45 cm entre os móveis e as portas.');
+    return [...new Set(sai)];
+  }
+
   // Busca com volta: tenta o melhor lugar e recua quando o próximo móvel não cabe.
+  // Guarda as últimas respostas: mexer em um cômodo não obriga a procurar de novo os móveis dos outros.
+  const prontos = new Map();
   function mobiliarComodo(k, itens, limite = 260) {
+    const { c, ...resto } = k, ch = JSON.stringify([c.tipo, itens.length, limite, resto]); let r = prontos.get(ch); if (r) return r;
+    r = procurar(k, itens, limite); if (prontos.size > 300) prontos.clear(); prontos.set(ch, r); return r;
+  }
+  function procurar(k, itens, limite) {
     let melhor = null, gasto = 0;
     const seguir = (i, postos, pts) => {
       if (gasto > limite) return;
@@ -3591,17 +3679,18 @@ dialog::backdrop{background:#1d2b2880}
       if (!LISTAS[c.tipo]) continue;
       const k = contexto(c, g), quer = c.tipo === 'sala' && !mesaPosta, itens = LISTAS[c.tipo](quer); if (quer) mesaPosta = true;
       if (k.W < 60 || k.H < 60) continue;
-      const postos = mobiliarComodo(k, itens);
-      for (const it of itens) if (!it.opcional && !postos.some(q => q.nome === it.nome)) faltam.push({ comodo: c.id, nome: it.nome });
-      for (const q of postos) moveis.push({ comodo: c.id, tipo: q.tipo, nome: q.nome, corpos: q.corpos, livres: q.livres, caixas: emCaixas(k, q), base: { v: q.v, R: k.R, lado: q.lado, u: q.u, afast: q.afast } });
+      const a = guardada(planta, c), r = a && repor(k, c, a), postos = r ? r.postos : mobiliarComodo(k, itens);
+      if (r) for (const nome of r.falta) faltam.push({ comodo: c.id, nome });
+      else for (const it of itens) if (!it.opcional && !postos.some(q => q.nome === it.nome)) faltam.push({ comodo: c.id, nome: it.nome });
+      for (const [j, q] of postos.entries()) moveis.push({ i: q.i ?? j, comodo: c.id, tipo: q.tipo, nome: q.nome, corpos: q.corpos, livres: q.livres, caixas: emCaixas(k, q), base: { v: q.v, R: k.R, lado: q.lado, u: q.u, afast: q.afast } });
       const s = postos.find(q => q.tipo === 'sofá'); // tapete na frente do sofá: só desenho
-      if (s) { const fundo = s.lado === 'N' || s.lado === 'S' ? k.H : k.W, r = ret(k.R, s.lado, s.u + 10, s.u + s.v.l - 10, 95, Math.min(fundo - 45, 230)); if (r.x1 - r.x0 > 50 && r.y1 - r.y0 > 50 && !postos.some(q => q.corpos.some(o => bate(o, r)))) moveis.push({ comodo: c.id, tipo: 'tapete', nome: 'tapete', corpos: [], livres: [], caixas: [{ tipo: 'movel', ...r, z0: 3, z1: 4, cor: C.tapete, topo: C.tapete }] }); }
+      if (s) { const fundo = s.lado === 'N' || s.lado === 'S' ? k.H : k.W, r = ret(k.R, s.lado, s.u + 10, s.u + s.v.l - 10, s.afast + 95, Math.min(fundo - 45, s.afast + 230)); if (s.afast + 145 < fundo - 45 && r.x1 - r.x0 > 50 && r.y1 - r.y0 > 50 && !postos.some(q => q.corpos.some(o => bate(o, r)))) moveis.push({ comodo: c.id, tipo: 'tapete', nome: 'tapete', corpos: [], livres: [], caixas: [{ tipo: 'movel', ...r, z0: 3, z1: 4, cor: C.tapete, topo: C.tapete }] }); }
     }
     for (const c of [...g.abertos, ...g.fechados]) if (M.ehGaragem(c) || c.tipo === 'vagaD') moveis.push(...carros(c, g));
     return { moveis, faltam };
   }
 
-  const api = { mobiliar, contexto, passa, bate, dentro, miolo, CORPO };
+  const api = { mexer, cuidados, guardada, mobiliar, contexto, passa, bate, dentro, miolo, CORPO };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.Moveis = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -3677,7 +3766,11 @@ dialog::backdrop{background:#1d2b2880}
   };
 
   // Símbolo de um móvel nas medidas dele; nulo para o que não se desenha em planta (tapete).
-  const simbolo = m => m.base && DESENHO[m.tipo] ? DESENHO[m.tipo](m.base.v) : null;
+  // Peça virada (v.orig): o mesmo desenho, visto no espelho.
+  function simbolo(m) {
+    if (!m.base || !DESENHO[m.tipo]) return null; const { v } = m.base; if (!v.orig) return DESENHO[m.tipo](v);
+    return DESENHO[m.tipo](v.orig).map(t => t.p ? { ...t, p: t.p.map(([a, b]) => [v.l - a, b]) } : { ...t, o: [v.l - t.o[0], t.o[1]] });
+  }
   // Do lugar na parede para a planta.
   function mundo({ R, lado, u, afast }, [a, b]) {
     const s = u + a, t = afast + b;
@@ -4654,6 +4747,7 @@ precision mediump float; void main(){}`;
   const TELHADOS = ['', 'quatro', 'duas', 'platibanda']; // a posição vai no link: só acrescente no fim
   const RUMOS = ['', 'N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO']; // idem
   const C = typeof module !== 'undefined' && module.exports ? require('./custos.js') : raiz.Custos;
+  const Y = () => typeof module !== 'undefined' && module.exports ? require('./simbolos.js') : raiz.Simbolos;
   const MAX = 20000;
 
   const para64 = t => { let s = ''; for (const b of new TextEncoder().encode(t)) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -4690,7 +4784,11 @@ precision mediump float; void main(){}`;
   function ajustesDe(a) {
     exigir(a && typeof a === 'object' && !Array.isArray(a)); const s = {}, ks = Object.keys(a); exigir(ks.length <= 300);
     for (const k of ks) {
-      exigir(/^(entrada|p:[a-z]+\d+\|[a-z]+\d+|f:[a-z]+\d+\|[a-z]+\d+|j:[a-z]+\d+:[NSLO](:[1-3])?|x:[a-z]+\d+|g:[a-z]+\d+)$/.test(k)); const v = a[k], n = {}; exigir(v && typeof v === 'object');
+      exigir(/^(entrada|p:[a-z]+\d+\|[a-z]+\d+|f:[a-z]+\d+\|[a-z]+\d+|j:[a-z]+\d+:[NSLO](:[1-3])?|x:[a-z]+\d+|g:[a-z]+\d+|m:[a-z]+\d+)$/.test(k)); const v = a[k], n = {}; exigir(v && typeof v === 'object');
+      if (k[0] === 'm') { // móveis arrumados à mão
+        exigir(Array.isArray(v.l) && v.l.length <= 12);
+        s[k] = { tipo: um(v.tipo, Object.keys(M.TIPOS)), l: v.l.map(q => [um(q[0], Y().TIPOS), num(q[1], 1, 1000), num(q[2], 1, 1000), q[3] ? 1 : 0, um(q[4], ['N', 'S', 'L', 'O']), num(q[5], -20000, 20000), num(q[6], -20000, 20000)]) }; continue;
+      }
       if (v.modo !== undefined) n.modo = um(v.modo, ['porta', 'aberto', 'nenhuma', 'sim']);
       if (v.t !== undefined) n.t = num(v.t, 0, 1);
       if (v.c !== undefined) n.c = num(v.c, 0, 1);
@@ -5315,7 +5413,40 @@ precision mediump float; void main(){}`;
   // Móveis de cada andar, guardados por planta: calcular leva algumas dezenas de milésimos.
   const mobilias = new WeakMap();
   function mobilia(p, n, montada) { let l = mobilias.get(p); if (!l) mobilias.set(p, l = []); return l[n] = l[n] || window.Moveis.mobiliar(M.piso(p, n), montada); }
-  const verMobilia = on => { $('#moveisPlanta').checked = $('#verMoveis').checked = on; pintarTela(); };
+  const verMobilia = on => { $('#moveisPlanta').checked = $('#verMoveis').checked = on; if (!on && movelSel()) { sel = null; pintar(); } else pintarTela(); };
+  // Móvel escolhido: sel = 'mv:cômodo:número'.
+  const movelSel = (k = sel) => { const [, id, i] = /^mv:([^:]+):(\d+)$/.exec(k || '') || []; return id ? { id, i: +i } : null; };
+  const moveisDaqui = () => mobilia(planta, nivel, daqui()).moveis;
+  const achaMovel = k => { const s = movelSel(k); return s && moveisDaqui().find(m => m.comodo === s.id && m.i === s.i); };
+  // Devolve a planta com o móvel mexido, ou null se não houver lugar para ele.
+  function comMovel(base, k, op) {
+    const { id, i } = movelSel(k), v = M.piso(base, nivel), g = M.montar(v), r = window.Moveis.mexer(v, g, mobilia(base, nivel, g).moveis, id, i, op); if (!r) return null;
+    const n = M.copiar(base), a = parte(n).ajustes = parte(n).ajustes || {}; a['m:' + id] = r; return n;
+  }
+  function girarMovel(k = sel) { const n = comMovel(planta, k, { girar: true }); if (n) mudar(n); else avisar('Não há espaço para girar este móvel aqui.'); }
+  function painelMovel(el, m) {
+    const c = comodo(m.comodo), cuida = window.Moveis.cuidados(daqui(), moveisDaqui(), c.id), v = m.base.v, nome = m.nome[0].toUpperCase() + m.nome.slice(1);
+    el.innerHTML = `<div class="painel"><div class="cabp"><h2>${esc(nome)}</h2><button type="button" data-a="fechar">Fechar</button></div><p class="nota">${esc(c.nome)}. Espaço usado: ${D.met(v.l)} × ${D.met(v.p)} m.</p>
+      <div class="bts"><button type="button" class="pri" data-a="girarM">Girar</button><button type="button" class="perigo" data-a="tirarM">Tirar móvel</button></div>
+      <div class="passo" role="group" aria-label="Mover 5 cm">${[['-5,0', '←', 'esquerda'], ['5,0', '→', 'direita'], ['0,-5', '↑', 'o fundo'], ['0,5', '↓', 'a rua']].map(([d, s, n]) => `<button type="button" data-anda="${d}" aria-label="Mover 5 cm para ${n}">${s}</button>`).join('')}<span>5 cm por toque</span></div>
+      ${cuida.length ? `<ul class="avisos">${cuida.map(t => `<li class="alerta">${esc(t)}</li>`).join('')}</ul>` : ''}
+      <p class="nota">Arraste na planta. O móvel não entra em parede, na frente de porta nem em cima de outro.</p>
+      <div class="bts"><button type="button" data-a="doComodo">Mudar o cômodo</button>${autoMoveis(c)}</div></div>`;
+  }
+  const autoMoveis = c => window.Moveis.guardada(aqui(), c) ? `<button type="button" data-a="autoM" data-id="${c.id}">Arrumar no automático</button>` : '';
+  function painelMoveis(c) { // no painel do cômodo: a lista, para escolher sem precisar acertar o toque
+    if (!$('#moveisPlanta').checked) return ''; const l = moveisDaqui().filter(m => m.comodo === c.id && m.i !== undefined), b = autoMoveis(c); if (!l.length && !b) return '';
+    return `<h3>Móveis</h3><div class="bts">${l.map(m => `<button type="button" data-movel="mv:${c.id}:${m.i}">${esc(m.nome[0].toUpperCase() + m.nome.slice(1))}</button>`).join('')}${b}</div>`;
+  }
+  // Anda no sentido pedido até achar o próximo lugar livre, passando por cima do que estiver no caminho.
+  function andarMovel(dx, dy) {
+    const m = achaMovel(sel); if (!m) return; const o = m.corpos[0], s = Math.sign(dx + dy), eixo = dx ? 'x0' : 'y0', outro = dx ? 'y0' : 'x0';
+    for (let d = 5; d <= 300; d += 5) {
+      const n = comMovel(planta, sel, { dx: Math.sign(dx) * d, dy: Math.sign(dy) * d }); if (!n) break;
+      const q = mobilia(n, nivel, M.montar(M.piso(n, nivel))).moveis.find(x => x.comodo === m.comodo && x.i === m.i).corpos[0]; if ((q[eixo] - o[eixo]) * s > .5 && Math.abs(q[outro] - o[outro]) < 3) { mudar(n); return; }
+    }
+    avisar('Não há lugar livre para esse lado.');
+  }
   $('#moveisPlanta').onchange = e => verMobilia(e.target.checked);
 
   // Cortes: a posição escolhida fica na planta; o que não foi mexido continua automático.
@@ -5331,7 +5462,7 @@ precision mediump float; void main(){}`;
     const t = $('#tela'), w = t.clientWidth || 600, alt = innerHeight * .78, L = planta.lote.L + 190, P = planta.lote.P + 190;
     $('#vazio').hidden = em3d || !!planta.comodos.length;
     if (em3d) previa = pondo = null;
-    if (!em3d) { const v = previa ? M.piso(previa.planta, nivel) : aqui(); t.innerHTML = D.desenhar(v, previa ? M.analisar(previa.planta).pisos[nivel] : analise.pisos[nivel], { moveis: !$('#moveisPlanta').checked || arrasto || pondo ? null : previa ? mobilia(previa.planta, nivel, M.analisar(previa.planta).pisos[nivel].montada).moveis : mobilia(planta, nivel, analise.pisos[nivel].montada).moveis, cortes: linhasCorte(), sel: previa || pondo ? null : sel, escala: Math.max(L / w, P / alt) }); if (pondo) pintarParedes(); }
+    if (!em3d) { const v = previa ? M.piso(previa.planta, nivel) : aqui(); t.innerHTML = D.desenhar(v, previa ? M.analisar(previa.planta).pisos[nivel] : analise.pisos[nivel], { mexer: !previa && !pondo, moveis: !$('#moveisPlanta').checked || arrasto && !arrasto.movel || pondo ? null : previa ? mobilia(previa.planta, nivel, M.analisar(previa.planta).pisos[nivel].montada).moveis : mobilia(planta, nivel, analise.pisos[nivel].montada).moveis, cortes: linhasCorte(), sel: previa || pondo ? null : sel, escala: Math.max(L / w, P / alt) }); if (pondo) pintarParedes(); }
     pintarFaixa(); $('#notaCortes').hidden = !linhasCorte(); $('#cortesAuto').disabled = !planta.cortes;
     const c = M.custo(analise, porM2);
     $('#resumo').innerHTML = `<div><span>Área construída</span><b>${m2(analise.fechada)}</b></div><div><span>Custo estimado</span><b>${mil(c.min)} a ${mil(c.max)}</b><small id="difTotal" class="dif" hidden></small></div>`;
@@ -5381,7 +5512,8 @@ precision mediump float; void main(){}`;
   function pintarPainel() {
     const el = $('#painel'), g = daqui(), c = comodo(sel);
     const ab = [...g.passagens, ...g.janelas].find(p => p.k === sel);
-    if (!c && !ab) { sel = null; pintarLugar(el); return; }
+    const mv = !c && !ab && $('#moveisPlanta').checked && achaMovel(sel); if (mv) return painelMovel(el, mv);
+    if (!c && !ab) { if (sel) { sel = null; pintarTela(); } pintarLugar(el); return; }
     if (ab) {
       const jan = ab.k.startsWith('j:'), ent = ab.k === 'entrada', portao = ab.modo === 'portao', fora = ab.k.startsWith('f:'), nome = jan ? 'Janela: ' + g.porId[ab.comodo].nome : ent ? 'Porta de entrada' : portao ? 'Portão: ' + g.porId[ab.a].nome : fora ? `${g.porId[ab.a].nome} e ${g.porId[ab.serve].nome}` : `${g.porId[ab.a].nome} e ${g.porId[ab.b].nome}`;
       const largs = portao ? [220, 240, 250, 280, 300, 350, 400, 450, 500, 600, 700].filter(l => l <= ab.seg.b - ab.seg.a - 2 * M.PAREDE - 10) : jan ? [60, 80, 100, 120, 150, 180, 200, 240] : ent ? null : [70, 80, 90];
@@ -5409,6 +5541,7 @@ precision mediump float; void main(){}`;
       ${viz.length ? '<h3>Ligação com os vizinhos</h3>' + viz.map(({ o }) => { const p = g.passagens.find(p => p.k === M.chave(c.id, o.id)), m = p ? p.modo : 'nenhuma'; return `<label class="par"><span>${esc(o.nome)}</span><select data-viz="${o.id}">${[['nenhuma', 'Parede'], ['porta', 'Porta'], ['aberto', 'Vão aberto']].map(([v, n]) => `<option value="${v}" ${v === m ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`; }).join('') : ''}
       ${casas.length ? '<h3>Porta para a casa</h3>' + casas.map(o => `<label class="marca-j"><input type="checkbox" data-fora="${o.id}" ${g.passagens.some(p => p.a === o.id && p.serve === c.id) ? 'checked' : ''}>${esc(o.nome)}</label>`).join('') : ''}
       ${fech ? '<h3>Janelas</h3>' + (c.tipo === 'extra' ? `<label class="marca-j"><input type="checkbox" id="pPrecisa" ${c.janela === false ? '' : 'checked'}>Precisa de janela</label>` : '') + (lados.length ? lados.map(l => `<label class="marca-j"><input type="checkbox" data-jan="${l}" ${g.janelas.some(j => j.comodo === c.id && j.lado === l) ? 'checked' : ''}>${LADOS[l]}</label>`).join('') : '<p class="nota">Nenhuma parede fica a 1,50 m ou mais da divisa.</p>') + '<div class="bts"><button type="button" data-a="parede">Escolher a parede da janela</button></div>' : ''}
+      ${painelMoveis(c)}
       ${c.tipo === 'escada' ? painelEscada(c) : '<div class="bts"><button type="button" class="perigo" data-a="excluir">Excluir cômodo</button></div>'}</div>`;
     $('#pNome').onchange = e => { const v = e.target.value.trim(); if (!v) return pintar(); const n = M.copiar(planta); parte(n).comodos.find(x => x.id === c.id).nome = v; mudar(n); };
     $('#pTipo').onchange = e => { const n = M.copiar(planta), cs = parte(n).comodos, x = cs.find(x => x.id === c.id), padrao = x.nome.startsWith(M.TIPOS[x.tipo].nome); x.tipo = e.target.value; if (padrao) x.nome = M.TIPOS[x.tipo].nome; delete x.dono; delete x.liga; delete x.janela; cs.forEach(o => { if (o.dono === c.id) delete o.dono; }); mudar(n); };
@@ -5476,7 +5609,14 @@ precision mediump float; void main(){}`;
       const chegou = !r.planta || { esquerda: () => cs.some(c => c.x <= 10), direita: () => cs.some(c => c.x + c.w >= planta.lote.L - 10), fundo: () => cs.some(c => c.y <= 10) }[o]?.() !== false;
       moverCasa(r, chegou ? 'Casa movida.' : 'A casa foi até onde dá: a área coberta chegou antes ao limite do terreno.'); $(`[data-levar=${lv.dataset.levar}]`)?.focus({ preventScroll: true }); return; }
     if (ps) { const [x, y] = ps.dataset.passo.split(',').map(Number); moverCasa(M.deslocar(planta, x, y)); $(`[data-passo="${ps.dataset.passo}"]`)?.focus({ preventScroll: true }); return; }
+    const mb = e.target.closest('[data-movel]'), an = e.target.closest('[data-anda]');
+    if (mb) { sel = mb.dataset.movel; pintar(); $('#painel [data-a=girarM]')?.focus({ preventScroll: true }); return; }
+    if (an) { andarMovel(...an.dataset.anda.split(',').map(Number)); $(`[data-anda="${an.dataset.anda}"]`)?.focus({ preventScroll: true }); return; }
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+    if (a === 'girarM') { girarMovel(); $('#painel [data-a=girarM]')?.focus({ preventScroll: true }); return; }
+    if (a === 'tirarM') { const n = comMovel(planta, sel, { tirar: true }), nome = achaMovel(sel).nome; sel = movelSel().id; return mudar(n, 'Tirado: ' + nome + '. Use Desfazer para voltar.'); }
+    if (a === 'doComodo') { sel = movelSel().id; return pintar(); }
+    if (a === 'autoM') { const { id } = e.target.closest('[data-a]').dataset, n = M.copiar(planta); delete parte(n).ajustes['m:' + id]; sel = id; return mudar(n, 'Móveis arrumados no automático.'); }
     if (a === 'parede') return escolherParede(sel);
     if (a === 'fechar') { sel = null; pintar(); }
     if (a === 'inverter') { const p = daqui().passagens.find(p => p.k === sel); ajustar(sel, { inv: !p.inv }); }
@@ -5527,6 +5667,9 @@ precision mediump float; void main(){}`;
     if (e.button || previa || pondo) return;
     const corte = e.target.closest('.corte')?.dataset.corte;
     if (corte) { e.preventDefault(); tela.setPointerCapture(e.pointerId); arrasto = { corte, pos: Fa().planos(planta).find(c => c.eixo === corte).pos, x: e.clientX, y: e.clientY, k: cmPorPixel(), base: planta, andou: false }; return; }
+    if (e.target.closest('.gira')) return;
+    const mob = e.target.closest('.mob'); // no toque, primeiro escolhe e depois arrasta, para o dedo continuar rolando a página
+    if (mob && (mob.classList.contains('sel') || e.pointerType === 'mouse')) { e.preventDefault(); tela.setPointerCapture(e.pointerId); arrasto = { movel: mob.dataset.m, x: e.clientX, y: e.clientY, k: cmPorPixel(), base: planta, andou: false }; return; }
     const alca = e.target.closest('.alca'), corpo = e.target.closest('.com.sel');
     if (!alca && !corpo) return;
     e.preventDefault(); tela.setPointerCapture(e.pointerId);
@@ -5538,6 +5681,7 @@ precision mediump float; void main(){}`;
     if (!arrasto.andou && Math.hypot(e.clientX - arrasto.x, e.clientY - arrasto.y) < 4) return;
     arrasto.andou = true;
     if (arrasto.corte) { planta = porCorte(arrasto.base, arrasto.corte, arrasto.pos + (arrasto.corte === 'x' ? dx : dy)); pintarTela(); return; }
+    if (arrasto.movel) { sel = arrasto.movel; const n = comMovel(arrasto.base, arrasto.movel, { dx, dy }); if (n) { planta = n; pintarTela(); } return; }
     const l = arrasto.lado;
     let r = M.noPiso(arrasto.base, nivel, p => l ? M.moverParede(p, sel, l, l === 'L' || l === 'O' ? dx : dy) : moverComodo(p, sel, dx, dy));
     arrasto.erro = r.erro; if (r.planta) { planta = r.planta; pintarTela(); mostrarDif(arrasto.base); }
@@ -5551,15 +5695,21 @@ precision mediump float; void main(){}`;
   }
   function soltar(e) {
     if (!arrasto) return;
-    const { base, andou, erro } = arrasto; arrasto = null;
+    const { base, andou, erro, movel } = arrasto; arrasto = null;
     if (tela.hasPointerCapture(e.pointerId)) tela.releasePointerCapture(e.pointerId);
-    if (!andou) return;
+    if (!andou) { if (movel) { engolir = true; setTimeout(() => { engolir = false; }); tocarMovel(movel); } return; }
     engolir = true; setTimeout(() => { engolir = false; });
-    mostrarDif(null); if (planta !== base) { const nova = planta; planta = base; mudar(nova); }
+    mostrarDif(null); if (planta !== base) { const nova = planta; planta = base; mudar(nova); } else if (movel) pintar();
     if (erro) avisar(ERROS[erro]);
   }
   let engolir = false;
+  const focarMovel = () => tela.querySelector('.mob.sel')?.focus({ preventScroll: true });
+  function tocarMovel(k) { sel = sel === k ? movelSel(k).id : k; pintar(); focarMovel(); } // de novo no mesmo: escolhe o cômodo
   tela.onkeydown = e => { // setas movem o corte focado e passam por cima das paredes
+    if (e.target.closest?.('.mob.sel') && !e.ctrlKey && !e.metaKey) {
+      const d = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5] }[e.key]; if (d) { e.preventDefault(); andarMovel(...d); focarMovel(); return; }
+      if (e.key.toLowerCase() === 'r') { e.preventDefault(); girarMovel(); focarMovel(); return; }
+    }
     const q = e.target.closest?.('.corte')?.dataset.corte, s = { x: { ArrowLeft: -1, ArrowRight: 1 }, y: { ArrowUp: -1, ArrowDown: 1 } }[q]?.[e.key]; if (!s) return; e.preventDefault();
     const pos = Fa().planos(planta).find(c => c.eixo === q).pos; for (let d = 5; d <= 300; d += 5) { const p = Fa().encaixar(planta, q, pos + s * d); if (p !== null && (p - pos) * s > 0) { mudar(porCorte(planta, q, p)); break; } }
     tela.querySelector(`[data-corte="${q}"]`)?.focus({ preventScroll: true });
@@ -5570,6 +5720,8 @@ precision mediump float; void main(){}`;
     if (previa) return;
     if (pondo) { const r = e.target.closest('[data-par]'); if (!r) return avisar('Toque em uma das faixas coloridas, ou em Cancelar.'); const w = pondo.l[+r.dataset.par], q = new DOMPoint(e.clientX, e.clientY).matrixTransform(tela.querySelector('svg').getScreenCTM().inverse()); return porJanelaEm(w, w.eixo === 'v' ? q.y : q.x); }
     if (e.target.closest('.alca, .corte')) return;
+    if (e.target.closest('.gira')) return girarMovel();
+    const mob = e.target.closest('.mob') || e.target.closest('.com.sel') && document.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList.contains('mob')); if (mob) return tocarMovel(mob.dataset.m);
     const a = e.target.closest('[data-k]'), c = e.target.closest('[data-c]');
     sel = a ? a.dataset.k : c ? c.dataset.c : null; pintar();
   };
@@ -5669,7 +5821,7 @@ precision mediump float; void main(){}`;
   function modo(tres) {
     em3d = tres; if (!tres) { $('#semLugar').hidden = true; if (vista) { vista.mando = [0, 0]; vista.teclas.clear(); } } $('#tela').hidden = $('#movel2d').hidden = $('#cortes2d').hidden = tres; if (tres) $('#notaCortes').hidden = true; $('#tres').hidden = !tres;
     $('#modo2').setAttribute('aria-pressed', !tres); $('#modo3').setAttribute('aria-pressed', tres);
-    $('#dica').textContent = tres ? DICA3D : 'Toque em um cômodo para puxar as paredes. Toque em uma porta ou janela para mudá-la.';
+    $('#dica').textContent = tres ? DICA3D : 'Toque em um cômodo para puxar as paredes, ou em uma porta ou janela para mudá-la. Toque em um móvel para arrastar ou girar; toque de novo para escolher o cômodo.';
   }
   modo(false);
   $('#modo2').onclick = () => { modo(false); pintarTela(); };
