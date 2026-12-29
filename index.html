@@ -103,7 +103,7 @@ details{margin-top:16px}summary{cursor:pointer;min-height:32px}
 .dupla{display:grid;grid-template-columns:1fr 1fr;gap:6px;min-height:0;height:100%}.dupla>div{display:flex;flex-direction:column;min-height:0;min-width:0;text-align:center;font-size:12px;color:var(--suave)}.dupla svg{flex:1;min-height:0;width:100%}
 .cartao .fig:has(.dupla):has(.foto){grid-template-columns:1fr;height:auto}.fig:has(.foto) .dupla{height:230px}.fig:has(.dupla) .foto{height:220px}
 .contas{margin-top:8px}#doAndar .nota{margin:8px 0}#doAndar h2{margin:18px 0 4px}
-.estudio.largo{width:560px;height:360px}
+.estudio.largo{width:560px;height:360px}.estudio.papel{width:744px;height:456px}
 .andares{margin-bottom:8px}.andares[hidden]{display:none}
 .modo{display:flex}.modo button:first-child{border-radius:8px 0 0 8px}.modo button:last-child{border-radius:0 8px 8px 0;margin-left:-1px}
 .modo button[aria-pressed=true]{background:var(--verde2);border-color:var(--verde);box-shadow:inset 0 0 0 1px var(--verde);font-weight:600;position:relative}
@@ -402,10 +402,11 @@ dialog::backdrop{background:#1d2b2880}
 <dialog id="dlgPdf" aria-labelledby="tPdf">
   <form method="dialog" id="formPdf" class="dlg">
     <h2 id="tPdf">Baixar a planta em PDF</h2>
-    <p class="nota">Folhas A4: planta em escala (uma por andar), implantação com áreas, e custo com avisos.</p>
+    <p class="nota">Folhas A4: planta em escala (uma por andar), casa em 3D, implantação com áreas, e custo com avisos.</p>
     <label>Nome do projeto (opcional)<input type="text" name="nome" maxlength="60" autocomplete="off"></label>
     <label>Cliente (opcional)<input type="text" name="cliente" maxlength="60" autocomplete="off"></label>
     <label>Endereço ou cidade (opcional)<input type="text" name="local" maxlength="60" autocomplete="off"></label>
+    <label>Folha com a casa em 3D<select name="casa3d"><option value="quatro">Com telhado de quatro águas</option><option value="duas">Com telhado de duas águas</option><option value="platibanda">Com platibanda</option><option value="nao">Não incluir</option></select></label>
     <details id="marcaPdf">
       <summary>Sua marca no PDF</summary>
       <label>Seu nome ou empresa<input type="text" name="autor" maxlength="60" autocomplete="off"></label>
@@ -2715,7 +2716,7 @@ dialog::backdrop{background:#1d2b2880}
   }
 
   class Papel {
-    constructor() { this.paginas = []; this.logo = null; }
+    constructor() { this.paginas = []; this.logo = null; this.fotos = []; }
     nova() { this.o = []; this.paginas.push(this.o); }
     X(x) { return f(x * PT); } Y(y) { return f((ALT - y) * PT); }
     pintar(cam, { fill, stroke, lw = 0.2, dash } = {}) {
@@ -2727,7 +2728,7 @@ dialog::backdrop{background:#1d2b2880}
     }
     ret(x, y, w, h, e) { this.pintar(`${this.X(x)} ${this.Y(y + h)} ${f(w * PT)} ${f(h * PT)} re`, e); }
     poli(ps, e, fechar) { this.pintar(ps.map((p, i) => `${this.X(p[0])} ${this.Y(p[1])} ${i ? 'l' : 'm'}`).join(' ') + (fechar ? ' h' : ''), e); }
-    imagem(x, y, w, h) { this.o.push(`q ${f(w * PT)} 0 0 ${f(h * PT)} ${this.X(x)} ${this.Y(y + h)} cm /Logo Do Q`); }
+    imagem(x, y, w, h, nome = 'Logo') { this.o.push(`q ${f(w * PT)} 0 0 ${f(h * PT)} ${this.X(x)} ${this.Y(y + h)} cm /${nome} Do Q`); }
     // Um quarto de círculo de b até c, com centro em a.
     arco(a, b, c, e) {
       const k = 0.5523, p1 = [b[0] + k * (c[0] - a[0]), b[1] + k * (c[1] - a[1])], p2 = [c[0] + k * (b[0] - a[0]), c[1] + k * (b[1] - a[1])], q = p => this.X(p[0]) + ' ' + this.Y(p[1]);
@@ -2739,7 +2740,7 @@ dialog::backdrop{background:#1d2b2880}
       this.o.push(`BT /${neg ? 'F2' : 'F1'} ${f(tam)} Tf ${cor(c)} rg ${pos} Tm (${s.replace(/[\\()]/g, '\\$&')}) Tj ET`);
     }
     bytes(titulo) {
-      const n = this.paginas.length, objs = [];
+      const n = this.paginas.length, objs = [], figs = [...(this.logo ? [['Logo', this.logo]] : []), ...this.fotos.map((g, i) => ['Foto' + i, g])];
       const hex = '<FEFF' + [...Array(titulo.length).keys()].map(i => titulo.charCodeAt(i).toString(16).padStart(4, '0')).join('').toUpperCase() + '>';
       objs.push('<< /Type /Catalog /Pages 2 0 R /Lang (pt-BR) /ViewerPreferences << /PrintScaling /None >> >>');
       objs.push(`<< /Type /Pages /Count ${n} /Kids [${this.paginas.map((_, i) => 6 + i * 2 + ' 0 R').join(' ')}] >>`);
@@ -2747,10 +2748,10 @@ dialog::backdrop{background:#1d2b2880}
       objs.push(`<< /Title ${hex} /Producer (Gerador de Plantas) >>`);
       this.paginas.forEach((o, i) => {
         const s = o.join('\n');
-        objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(LARG * PT)} ${f(ALT * PT)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${this.logo ? ` /XObject << /Logo ${6 + n * 2} 0 R >>` : ''} >> /Contents ${7 + i * 2} 0 R >>`);
+        objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(LARG * PT)} ${f(ALT * PT)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${figs.length ? ` /XObject << ${figs.map(([k], j) => `/${k} ${6 + n * 2 + j} 0 R`).join(' ')} >>` : ''} >> /Contents ${7 + i * 2} 0 R >>`);
         objs.push(`<< /Length ${s.length} >>\nstream\n${s}\nendstream`);
       });
-      if (this.logo) { const g = this.logo; objs.push(`<< /Type /XObject /Subtype /Image /Width ${g.w} /Height ${g.h} /ColorSpace /Device${g.c === 1 ? 'Gray' : 'RGB'} /BitsPerComponent 8 /Filter /DCTDecode /Length ${g.b.length} >>\nstream\n${g.b}\nendstream`); }
+      for (const [, g] of figs) objs.push(`<< /Type /XObject /Subtype /Image /Width ${g.w} /Height ${g.h} /ColorSpace /Device${g.c === 1 ? 'Gray' : 'RGB'} /BitsPerComponent 8 /Filter /DCTDecode /Length ${g.b.length} >>\nstream\n${g.b}\nendstream`);
       let t = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n'; const pos = [];
       objs.forEach((o, i) => { pos.push(t.length); t += `${i + 1} 0 obj\n${o}\nendobj\n`; });
       const x = t.length;
@@ -2842,7 +2843,9 @@ dialog::backdrop{background:#1d2b2880}
   }
 
   /* ---------- páginas ---------- */
-  function gerarPDF(planta, { porM2 = 2010, uf = '', nome = '', local = '', cliente = '', marca = {}, data = new Date() } = {}) {
+  // casa3d: { telhado: nome do tipo, vistas: [{ nome, url }] }, com imagens JPEG na proporção de FOTO. Sem ela, o PDF sai sem a folha.
+  const FOTO = { w: 186, h: 114 };
+  function gerarPDF(planta, { porM2 = 2010, uf = '', nome = '', local = '', cliente = '', marca = {}, casa3d = null, data = new Date() } = {}) {
     const vs = M.pisos(planta), a = M.analisar(planta), gs = a.pisos.map(q => q.montada), g = gs[0], c = M.custo(a, porM2), p = new Papel(), NOME = ['Térreo', 'Primeiro andar'];
     if (!g.fechados.length) throw new Error('A planta não tem cômodos.');
     nome = nome.trim() || planta.titulo || 'Planta da casa'; local = local.trim(); cliente = cliente.trim();
@@ -2881,6 +2884,14 @@ dialog::backdrop{background:#1d2b2880}
       cota(p, fora.O - 6, Y(h.y0 - MEIA), fora.O - 6, Y(h.y1 + MEIA), met(h.y1 - h.y0 + 2 * MEIA), 8);
       p.texto(MG, 282, 'Medidas em metros. Dentro dos cômodos: medida livre entre paredes. Cotas parciais: eixo das paredes de 15 cm. Total: face externa.', { tam: 7.5, cor: SUAVE });
     });
+
+    // A casa em 3D: uma imagem em cima da outra, com o nome embaixo
+    const fotos = ((casa3d || {}).vistas || []).map(v => ({ nome: v.nome, g: lerLogo(v.url) })).filter(v => v.g).slice(0, 2);
+    if (fotos.length) {
+      abrir('A casa em 3D' + (local ? ' · ' + local : ''), '');
+      fotos.forEach((v, i) => { const y = 31 + i * (FOTO.h + 9); p.fotos.push(v.g); p.imagem(MG, y, FOTO.w, FOTO.h, 'Foto' + i); p.ret(MG, y, FOTO.w, FOTO.h, { stroke: LINHA, lw: .2 }); p.texto(MG, y + FOTO.h + 5, v.nome, { tam: 9.5, neg: true }); });
+      p.texto(MG, 281, 'Imagem ilustrativa.' + (casa3d.telhado ? ' Telhado: ' + casa3d.telhado.toLowerCase() + '.' : '') + ' Cores, telhado, jardim e móveis servem só para dar ideia da casa.', { tam: 7.5, cor: SUAVE });
+    }
 
     // 2. Implantação e quadro de áreas
     {
@@ -2944,7 +2955,7 @@ dialog::backdrop{background:#1d2b2880}
   }
 
   const nomeArquivo = n => 'planta-' + (n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'da-casa') + '.pdf';
-  const api = { gerarPDF, nomeArquivo, largura, latin, cortes, lerLogo };
+  const api = { gerarPDF, nomeArquivo, largura, latin, cortes, lerLogo, FOTO };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.PlantaPDF = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -3826,7 +3837,7 @@ precision mediump float; void main(){}`;
       this.vs.filter(v => v.tipo === 'vidro').forEach(caixa); this.total = d.length / 9;
       gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW);
       const l = this.planta.lote, c = [l.L / 200, 0, l.P / 200], r = Math.hypot(l.L, l.P) / 200 + 3;
-      this.luz = uni([-0.55, 1, 0.45]); this.sol = mult(orto(r, 0.1, r * 4), olhar(c.map((v, i) => v + this.luz[i] * r * 2), c, [0, 0, -1]));
+      this.luz = uni(this.sentidoLuz || [-0.55, 1, 0.45]); this.sol = mult(orto(r, 0.1, r * 4), olhar(c.map((v, i) => v + this.luz[i] * r * 2), c, [0, 0, -1]));
       this.sombraVelha = true;
     }
     // Menor distância em que os oito cantos da casa cabem na tela.
@@ -3841,6 +3852,24 @@ precision mediump float; void main(){}`;
     ver(qual) {
       const [az, el] = { canto: [-0.5, 0.98], cima: [0, 1.5607], rua: [0, 0.2], fundo: [Math.PI, 0.5] }[qual];
       this.cam = { az, el, d: this.distancia(az, el), alvo: [...this.meio] }; this.pedir();
+    }
+    // Duas fotos para o PDF: da rua e do fundo, em diagonal pelo lado em que a casa está mais longe do muro.
+    // A imagem sai com o dobro do tamanho da vista na tela.
+    fotos(casa, gs, moveis, telhado) {
+      const cs = M.tudo(casa).filter(c => !M.aberto(c)), lado = casa.lote.L - Math.max(...cs.map(c => c.x + c.w)) >= Math.min(...cs.map(c => c.x)) ? 1 : -1;
+      this.sair(); this.cam = null; this.nitidez = 2; this.mostrar(casa, gs, { andar: gs.length - 1, moveis, telhado });
+      const r = [['Vista da rua', .5 * lado], ['Vista do fundo', Math.PI - .5 * lado]].map(([nome, az]) => { const el = .3; this.sentidoLuz = [-.55 * lado, 1, Math.cos(az) > 0 ? .8 : -.8]; this.carregar(); this.cam = this.enquadrar(az, el); this.desenhar(); return { nome, url: this.tela.toDataURL('image/jpeg', .9) }; });
+      this.nitidez = 0; this.sentidoLuz = null; return r;
+    }
+    // Câmera com a casa no meio do quadro, ocupando 84% da largura ou da altura.
+    enquadrar(az, el) {
+      const asp = this.tela.clientWidth / this.tela.clientHeight || 1, t = Math.tan(FOV / 2), z = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)], x = [Math.cos(az), 0, -Math.sin(az)], y = cruz(z, x), c = { az, el, d: this.distancia(az, el), alvo: [...this.meio] };
+      const cantos = [this.cx[0], this.cx[1]].flatMap(a => [0, this.topo].flatMap(b => [this.cx[2], this.cx[3]].map(e => [a, b, e])));
+      for (let i = 0; i < 8; i++) {
+        const q = cantos.map(p => { const v = menos(p, c.alvo), k = (c.d - ponto(v, z)) * t; return [ponto(v, x) / (k * asp), ponto(v, y) / k]; }), [u, w] = [0, 1].map(j => q.map(p => p[j])), a = [Math.min(...u), Math.max(...u)], b = [Math.min(...w), Math.max(...w)];
+        const dx = (a[0] + a[1]) / 2 * c.d * t * asp, dy = (b[0] + b[1]) / 2 * c.d * t; c.alvo = c.alvo.map((v, j) => v + x[j] * dx + y[j] * dy); c.d *= Math.max(a[1] - a[0], b[1] - b[0]) / 2 / .84;
+      }
+      return c;
     }
     girar(daz, del) { const c = this.cam; c.az += daz; c.el = lim(c.el + del, 0.04, 1.5607); this.pedir(); }
     aproximar(f) { this.cam.d = lim(this.cam.d * f, 2.5, 160); this.pedir(); }
@@ -3875,7 +3904,7 @@ precision mediump float; void main(){}`;
     pedir() { if (!this.quadro) this.quadro = requestAnimationFrame(t => { this.quadro = 0; const anda = this.eu && this.passo(t); this.desenhar(); if (anda) this.pedir(); }); }
     desenhar() {
       const t = this.tela, w = t.clientWidth, h = t.clientHeight, gl = this.gl; if (!this.ok || !w || !h || !this.vs) return;
-      const dpr = Math.min(devicePixelRatio || 1, 2), W = Math.round(w * dpr), H = Math.round(h * dpr); if (t.width !== W || t.height !== H) { t.width = W; t.height = H; }
+      const dpr = this.nitidez || Math.min(devicePixelRatio || 1, 2), W = Math.round(w * dpr), H = Math.round(h * dpr); if (t.width !== W || t.height !== H) { t.width = W; t.height = H; }
       gl.bindVertexArray(this.vao);
       if (this.sombraVelha) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.viewport(0, 0, 2048, 2048); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(this.ps); gl.uniformMatrix4fv(this.us, false, this.sol); gl.drawArrays(gl.TRIANGLES, 0, this.opacos);
@@ -3995,6 +4024,7 @@ precision mediump float; void main(){}`;
 (function (raiz) {
   'use strict';
   const M = typeof module !== 'undefined' && module.exports ? require('./motor.js') : raiz.Motor;
+  const TELHADOS = ['', 'quatro', 'duas', 'platibanda']; // a posição vai no link: só acrescente no fim
   const C = typeof module !== 'undefined' && module.exports ? require('./custos.js') : raiz.Custos;
   const MAX = 20000;
 
@@ -4018,7 +4048,7 @@ precision mediump float; void main(){}`;
   function escrever(planta, { uf = '', porM2 = 0 } = {}) {
     const r = planta.recuos, o = planta.opcoes || {};
     return para64(JSON.stringify([1, [planta.lote.L, planta.lote.P], r ? [r.frente, r.lado, r.fundo] : 0,
-      [planta.partido, planta.posicao, planta.fundoCasa, planta.padrao].map(x => x || ''), [planta.invY, planta.espelho, o.cozinhaAberta, o.mcmv].map(x => x ? 1 : 0),
+      [planta.partido, planta.posicao, planta.fundoCasa, planta.padrao].map(x => x || ''), [...[planta.invY, planta.espelho, o.cozinhaAberta, o.mcmv].map(x => x ? 1 : 0), ...(TELHADOS.indexOf(planta.telhado) > 0 ? [TELHADOS.indexOf(planta.telhado)] : [])],
       planta.areaAlvo || 0, planta.titulo || '', comodosPara(planta.comodos), planta.ajustes || {}, uf, porM2, ...(planta.cima ? [[comodosPara(planta.cima.comodos), planta.cima.ajustes || {}]] : [])]));
   }
 
@@ -4060,6 +4090,7 @@ precision mediump float; void main(){}`;
       };
       if (rec) planta.recuos = { frente: num(rec[0], 0, 20000), lado: num(rec[1], 0, 20000), fundo: num(rec[2], 0, 20000) };
       if (sins[1]) planta.espelho = true;
+      if (sins[4]) planta.telhado = TELHADOS[int(sins[4], 1, TELHADOS.length - 1)];
       for (const p of M.pisos(planta)) exigir(new Set(p.comodos.map(c => c.id)).size === p.comodos.length && M.valida(p.comodos, planta.lote) === null);
       if (planta.cima) { const [a, b] = M.pisos(planta).map(p => p.comodos.filter(c => c.tipo === 'escada')); exigir(a.length === 1 && b.length === 1 && ['x', 'y', 'w', 'h', 'boca', 'inv'].every(k => a[0][k] === b[0][k])); } // a escada é a mesma nos dois andares
       M.analisar(planta);
@@ -4578,11 +4609,20 @@ precision mediump float; void main(){}`;
 
   /* miniatura 3D: uma única vista fora da tela tira a foto de cada opção */
   let estudio = null, vezFoto = 0;
+  function abrirEstudio() {
+    if (!estudio) { const el = document.createElement('div'); el.className = 'estudio'; el.setAttribute('aria-hidden', 'true'); document.body.append(el); estudio = new window.Tres.Vista(el); estudio.verNomes = false; estudio.tela.tabIndex = -1; }
+    if (!estudio.ok) throw new Error('sem WebGL');
+  }
+  // As duas imagens da folha 3D do PDF, ou nada se o aparelho não abrir o 3D.
+  function fotosPdf(tipo) {
+    const el = () => estudio.tela.parentElement;
+    try { abrirEstudio(); el().classList.add('papel'); const vs = M.pisos(planta), gs = vs.map(v => M.montar(v)); return estudio.fotos(planta, gs, vs.map((v, k) => window.Moveis.mobiliar(v, gs[k]).moveis), tipo); }
+    catch (e) { console.warn('Folha 3D indisponível:', e.message); return null; } finally { if (estudio) el().classList.remove('papel'); }
+  }
   async function fotografar(lista, onde) {
     const vez = ++vezFoto;
     try {
-      if (!estudio) { const el = document.createElement('div'); el.className = 'estudio'; el.setAttribute('aria-hidden', 'true'); document.body.append(el); estudio = new window.Tres.Vista(el); estudio.verNomes = false; estudio.tela.tabIndex = -1; }
-      if (!estudio.ok) throw new Error('sem WebGL');
+      abrirEstudio();
       for (let i = 0; i < lista.length; i++) {
         await respirar(); if (vez !== vezFoto) return; if ($(`${onde} [data-foto="${i}"] img`)) continue;
         const vs = M.pisos(lista[i]), gs = vs.map(v => M.montar(v)); estudio.cam = null; estudio.tela.parentElement.classList.toggle('largo', vs.length > 1);
@@ -4910,6 +4950,7 @@ precision mediump float; void main(){}`;
   function pintar3d() {
     try { vista = vista || new window.Tres.Vista($('#cena')); } catch (e) { console.error(e); vista = { ok: false }; }
     if (!vista.ok) { $('#cena').innerHTML = '<p class="sem">Este navegador não conseguiu abrir o 3D. A planta continua funcionando.</p>'; vista = null; return; }
+    $('#telhado').value = planta.telhado || '';
     const nova = base3d !== opcaoAtual; if (nova) { vista.cam = null; base3d = opcaoAtual; }
     if (nova && vista.eu) { vista.eu = null; }
     const gs = analise.pisos.map(p => p.montada), mobs = $('#verMoveis').checked ? M.pisos(planta).map((v, i) => window.Moveis.mobiliar(v, gs[i])) : [], faltam = mobs.flatMap((m, i) => m.faltam.map(f => `${f.nome} (${gs[i].porId[f.comodo].nome})`));
@@ -4978,7 +5019,7 @@ precision mediump float; void main(){}`;
   $('#modo2').onclick = () => { modo(false); pintarTela(); };
   $('#modo3').onclick = () => { modo(true); pintarTela(); };
   $('#cortar').onchange = () => pintarTela();
-  $('#telhado').onchange = () => { if (vista) vista.cam = null; pintarTela(); };
+  $('#telhado').onchange = e => { const n = M.copiar(planta); if (e.target.value) n.telhado = e.target.value; else delete n.telhado; if (vista) vista.cam = null; mudar(n); };
   $('#verNomes').onchange = e => { if (vista) { vista.verNomes = e.target.checked; vista.pedir(); } };
   $('.cams').onclick = e => { const b = e.target.closest('button'); if (!b || !vista) return; if (b.dataset.ver) vista.ver(b.dataset.ver); else vista.aproximar(+b.dataset.zoom); };
 
@@ -5010,7 +5051,7 @@ precision mediump float; void main(){}`;
   };
 
   /* PDF */
-  let dadosPdf = { nome: '', local: '', cliente: '' };
+  let dadosPdf = { nome: '', local: '', cliente: '' }, sem3d = false; // sem3d: a pessoa dispensou a folha 3D; vale até fechar o app
   // A marca vale para todas as plantas e não vai no link nem na cópia.
   const MARCA = 'gerador-de-plantas-marca', fPdf = $('#formPdf').elements;
   let marca = { nome: '', contato: '', logo: '' }, logoNova = '';
@@ -5031,16 +5072,19 @@ precision mediump float; void main(){}`;
   $('#abrirPdf').onclick = () => {
     if (!planta.comodos.some(c => !M.aberto(c))) return avisar('Adicione um cômodo antes de baixar o PDF.');
     for (const k of ['nome', 'local', 'cliente']) fPdf[k].value = dadosPdf[k];
+    fPdf.casa3d.value = sem3d ? 'nao' : planta.telhado || 'quatro';
     fPdf.autor.value = marca.nome; fPdf.contato.value = marca.contato; logoNova = marca.logo; $('#notaLogo').textContent = ''; pintarLogo(); $('#marcaPdf').open = !(marca.nome || marca.contato || marca.logo); $('#dlgPdf').showModal();
   };
   $('#fecharPdf').onclick = () => $('#dlgPdf').close();
   $('#formPdf').onsubmit = () => {
     dadosPdf = { nome: fPdf.nome.value, local: fPdf.local.value, cliente: fPdf.cliente.value }; guardar();
     marca = { nome: fPdf.autor.value.trim(), contato: fPdf.contato.value.trim(), logo: logoNova };
+    const tipo = fPdf.casa3d.value; sem3d = tipo === 'nao';
     let guardou = true; try { localStorage.setItem(MARCA, JSON.stringify(marca)); } catch (e) { guardou = false; }
     try {
-      baixar(window.PlantaPDF.gerarPDF(planta, { porM2, uf, ...dadosPdf, marca }), 'application/pdf', window.PlantaPDF.nomeArquivo(dadosPdf.nome));
-      avisar(guardou ? 'PDF gerado. Veja na pasta de downloads.' : 'PDF gerado, mas não consegui guardar sua marca neste aparelho.');
+      const vistas = sem3d ? null : fotosPdf(tipo), falta = !sem3d && !vistas ? ' Este aparelho não abriu o 3D, então saiu sem a folha da casa.' : '';
+      baixar(window.PlantaPDF.gerarPDF(planta, { porM2, uf, ...dadosPdf, marca, casa3d: vistas && { telhado: window.Telhado.TIPOS[tipo], vistas } }), 'application/pdf', window.PlantaPDF.nomeArquivo(dadosPdf.nome));
+      avisar((guardou ? 'PDF gerado. Veja na pasta de downloads.' : 'PDF gerado, mas não consegui guardar sua marca neste aparelho.') + falta);
     } catch (e) { console.error(e); avisar('Não consegui gerar o PDF desta planta.'); }
   };
 
