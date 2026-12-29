@@ -99,7 +99,7 @@ details{margin-top:16px}summary{cursor:pointer;min-height:32px}
 #tela svg{display:block;width:100%;max-height:78vh;user-select:none;-webkit-user-select:none}
 #tela .com,#tela .abr{cursor:pointer}
 #tela .com.sel{cursor:move;touch-action:none}
-#tela .alca{touch-action:none}
+#tela .alca,#tela .corte{touch-action:none}#tela .corte:focus{outline:none}#tela .corte:focus-visible circle{stroke:#1d2b26;stroke-width:9}
 .dupla{display:grid;grid-template-columns:1fr 1fr;gap:6px;min-height:0;height:100%}.dupla>div{display:flex;flex-direction:column;min-height:0;min-width:0;text-align:center;font-size:12px;color:var(--suave)}.dupla svg{flex:1;min-height:0;width:100%}
 .cartao .fig:has(.dupla):has(.foto){grid-template-columns:1fr;height:auto}.fig:has(.foto) .dupla{height:230px}.fig:has(.dupla) .foto{height:220px}
 .contas{margin-top:8px}#doAndar .nota{margin:8px 0}#doAndar h2{margin:18px 0 4px}
@@ -142,7 +142,7 @@ aside{min-width:0}
 .par{display:flex!important;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
 .painel .par select{width:auto;margin:0}
 .marca-j{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-right:16px}
-.marca-j[hidden]{display:none}#movel2d{margin:0 0 4px}
+.marca-j[hidden]{display:none}#movel2d,#cortes2d{margin:0 16px 4px 0}#notaCortes button{margin-top:8px;min-height:44px}
 .marca-j input{width:20px;height:20px;margin:0;accent-color:var(--verde)}
 .bts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .perigo{color:var(--erro)}
@@ -375,7 +375,7 @@ dialog::backdrop{background:#1d2b2880}
       <label class="add"><span class="oculto">Adicionar cômodo</span><select id="adicionar"></select></label>
     </div>
     <div class="mesa">
-      <div class="folha"><div class="modo andares" id="andares" role="group" aria-label="Andar" hidden><button type="button" data-nivel="0">Térreo</button><button type="button" data-nivel="1">Primeiro andar</button></div><div id="faixa" class="faixaP" role="status" hidden></div><b id="dif" class="dif" hidden></b><label class="marca-j" id="movel2d"><input type="checkbox" id="moveisPlanta" checked>Móveis</label><div id="tela"></div><div id="vazio" hidden><p><b>Terreno vazio</b>Comece pela sala. Os outros cômodos encostam nela.</p><button type="button" class="pri" data-por="sala">Colocar a sala</button></div>
+      <div class="folha"><div class="modo andares" id="andares" role="group" aria-label="Andar" hidden><button type="button" data-nivel="0">Térreo</button><button type="button" data-nivel="1">Primeiro andar</button></div><div id="faixa" class="faixaP" role="status" hidden></div><b id="dif" class="dif" hidden></b><label class="marca-j" id="movel2d"><input type="checkbox" id="moveisPlanta" checked>Móveis</label><label class="marca-j" id="cortes2d"><input type="checkbox" id="verCortes">Linhas de corte</label><div id="notaCortes" class="faixaP" hidden><p class="nota">Arraste <b>A</b> ou <b>B</b> pelas pontas para escolher onde a casa é cortada no PDF e no DXF.</p><button type="button" id="cortesAuto" disabled>Voltar ao automático</button></div><div id="tela"></div><div id="vazio" hidden><p><b>Terreno vazio</b>Comece pela sala. Os outros cômodos encostam nela.</p><button type="button" class="pri" data-por="sala">Colocar a sala</button></div>
         <div id="tres" hidden>
           <div class="alto3"><div class="modo dentro" role="group" aria-label="Ponto de vista"><button type="button" id="porFora" aria-pressed="true">Por fora</button><button type="button" id="porDentro" aria-pressed="false">Andar por dentro</button></div><button type="button" id="telaCheia">Tela cheia</button></div>
           <div class="palco"><div id="cena"></div>
@@ -403,13 +403,15 @@ dialog::backdrop{background:#1d2b2880}
 <dialog id="dlgPdf" aria-labelledby="tPdf">
   <form method="dialog" id="formPdf" class="dlg">
     <h2 id="tPdf">Baixar a planta em PDF</h2>
-    <p class="nota">Folhas A4: planta em escala (uma por andar), casa em 3D, cobertura, fachadas, implantação com áreas, e custo com avisos.</p>
+    <p class="nota">Folhas A4: planta em escala (uma por andar), casa em 3D, cobertura, fachadas, cortes, implantação com áreas, e custo com avisos.</p>
     <label>Nome do projeto (opcional)<input type="text" name="nome" maxlength="60" autocomplete="off"></label>
     <label>Cliente (opcional)<input type="text" name="cliente" maxlength="60" autocomplete="off"></label>
     <label>Endereço ou cidade (opcional)<input type="text" name="local" maxlength="60" autocomplete="off"></label>
     <label class="marca-j"><input type="checkbox" name="moveis" checked>Mostrar os móveis na planta baixa</label>
     <label class="marca-j"><input type="checkbox" name="casa3d" checked>Folha com a casa em 3D</label>
     <label class="marca-j"><input type="checkbox" name="desenhos" checked>Planta de cobertura e fachadas</label>
+    <label class="marca-j"><input type="checkbox" name="cortes" checked>Cortes da casa</label>
+    <p class="nota">Para mudar o lugar dos cortes, marque <b>Linhas de corte</b> acima da planta.</p>
     <label>Telhado<select name="telhado"><option value="quatro">Quatro águas</option><option value="duas">Duas águas</option><option value="platibanda">Platibanda</option></select></label>
     <details id="marcaPdf">
       <summary>Sua marca no PDF</summary>
@@ -2042,6 +2044,9 @@ dialog::backdrop{background:#1d2b2880}
 
   const copiar = p => JSON.parse(JSON.stringify(p));
 
+  // Os cortes que a pessoa pôs no lugar acompanham a casa.
+  const levarCortes = (n, dx, dy) => { const c = n.cortes; if (c) { if (c.x !== undefined) c.x += dx; if (c.y !== undefined) c.y += dy; } };
+
   function dentro(c, lote) {
     const b = aberto(c) ? 0 : BORDA;
     return c.x >= b && c.y >= b && c.x + c.w <= lote.L - b && c.y + c.h <= lote.P - b;
@@ -2108,12 +2113,12 @@ dialog::backdrop{background:#1d2b2880}
       if (a.inv !== undefined && horizontais.has(k)) a.inv = !a.inv;
       troca[nk] = a;
     }
-    n.ajustes = troca; n.espelho = !n.espelho;
+    n.ajustes = troca; n.espelho = !n.espelho; if (n.cortes && n.cortes.x !== undefined) n.cortes.x = n.lote.L - n.cortes.x;
     return n;
   }
 
   function deslocar(planta, dx, dy) {
-    const n = copiar(planta); tudo(n).forEach(c => { c.x += dx; c.y += dy; }); n.comodos = ceder(n.comodos, n.lote);
+    const n = copiar(planta); tudo(n).forEach(c => { c.x += dx; c.y += dy; }); levarCortes(n, dx, dy); n.comodos = ceder(n.comodos, n.lote);
     const erro = valida(n.comodos, n.lote) || (n.cima && valida(n.cima.comodos, n.lote)); return erro ? { erro } : { planta: n };
   }
 
@@ -2144,7 +2149,7 @@ dialog::backdrop{background:#1d2b2880}
     const casa = cs.filter(c => !aberto(c)), no = (f, v) => casa.length && f(casa) === v;
     const esq = no(l => Math.min(...l.map(c => c.x)), BORDA), dir = no(l => Math.max(...l.map(c => c.x + c.w)), planta.lote.L - BORDA), fundo = no(l => Math.min(...l.map(c => c.y)), BORDA);
     const dx = lim(esq ? 0 : dir ? dL : r5(dL / 2), x0, x1), dy = lim(fundo ? 0 : dP, y0, y1);
-    tudo(n).forEach(c => { c.x += dx; c.y += dy; }); n.comodos = ceder(n.comodos, n.lote);
+    tudo(n).forEach(c => { c.x += dx; c.y += dy; }); levarCortes(n, dx, dy); n.comodos = ceder(n.comodos, n.lote);
     if (casa.length) { const a = Math.min(...casa.map(c => c.x)) <= BORDA, b = Math.max(...casa.map(c => c.x + c.w)) >= L - BORDA; n.posicao = a && b ? 'ambos' : a ? 'esquerda' : b ? 'direita' : 'solta'; }
     return { planta: n };
   }
@@ -2593,6 +2598,14 @@ dialog::backdrop{background:#1d2b2880}
           s.push(`<g class="alca" data-lado="${l}" style="cursor:${a ? 'ns' : 'ew'}-resize"><circle cx="${x}" cy="${y}" r="${t}" fill="transparent"/><circle cx="${x}" cy="${y}" r="${r}" fill="#0b6b57" stroke="#fff" stroke-width="${r * .16}"/><path transform="translate(${x} ${y}) rotate(${a}) scale(${r / 13})" d="M-3,-4L-7,0L-3,4M3,-4L7,0L3,4" fill="none" stroke="#fff" stroke-width="2"/></g>`);
       }
     }
+    // Linhas de corte: só as pontas se arrastam; a linha deixa o toque passar para o que está embaixo.
+    const cs = g.fechados, r = 13 * (op.escala || 2);
+    if (op.cortes && cs.length) for (const c of op.cortes) {
+      const x = c.eixo === 'x', [u, w, T1] = x ? ['y', 'h', P] : ['x', 'w', L], a = Math.max(r * 1.1 - mg, Math.min(...cs.map(q => q[u])) - 30 - r), b = Math.min(T1 + mg - r * 1.1, Math.max(...cs.map(q => q[u] + q[w])) + 30 + r), pt = (v, pe = 0) => x ? [c.pos + pe, v] : [v, c.pos - pe]; // pe: para onde se olha
+      s.push(`<g class="corte" data-corte="${c.eixo}" tabindex="0" role="slider" aria-label="${c.nome}" aria-orientation="${x ? 'horizontal' : 'vertical'}" aria-valuemin="0" aria-valuemax="${x ? L : P}" aria-valuenow="${c.pos}" aria-valuetext="a ${met(c.pos)} m ${x ? 'da divisa esquerda' : 'do fundo do terreno'}" style="cursor:${x ? 'ew' : 'ns'}-resize"><path d="M${pt(a)}L${pt(b)}" stroke="#b3261e" stroke-width="5" stroke-dasharray="40 10 8 10" pointer-events="none"/>`);
+      for (const v of [a, b]) { const [cx, cy] = pt(v); s.push(`<path d="M${pt(v - r * .8, r * .5)}L${pt(v + r * .8, r * .5)}L${pt(v, r * 1.6)}Z" fill="#b3261e"/><circle cx="${cx}" cy="${cy}" r="${r * 1.7}" fill="transparent"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="#b3261e" stroke="#fff" stroke-width="${r * .12}"/><text x="${cx}" y="${cy + r * .4}" font-size="${r * 1.15}" font-weight="700" text-anchor="middle" fill="#fff" pointer-events="none">${c.letra}</text>`); }
+      s.push('</g>');
+    }
     return s.join('') + '</svg>';
   }
   raiz.Desenho = { desenhar, met, esc };
@@ -2848,10 +2861,16 @@ dialog::backdrop{background:#1d2b2880}
   }
 
   const fachadas = () => typeof module !== 'undefined' && module.exports ? require('./fachadas.js') : raiz.Fachadas;
-  const PINTA = { parede: '#f6f4ee', pilar: '#eceae3', testa: '#efece4', telha: '#ecd3c6', janela: '#ffffff', vidro: '#d9eaf0', porta: '#e6d5c1', portao: '#e3e7e6', guarda: '#e6ecee', mureta: '#dcd9cf', laje: '#eef0ef' };
-  const FINO = { janela: .13, vidro: .1, porta: .13, portao: .1, guarda: .1 };
+  const PINTA = { parede: '#f6f4ee', pilar: '#eceae3', testa: '#efece4', telha: '#ecd3c6', janela: '#ffffff', vidro: '#d9eaf0', porta: '#e6d5c1', portao: '#e3e7e6', guarda: '#e6ecee', mureta: '#dcd9cf', laje: '#eef0ef', corte: '#46534f', cortetelha: '#b5745a', vazio: '#fdfdfb', degrau: '#e8e0d2' };
+  const FINO = { janela: .13, vidro: .1, porta: .13, portao: .1, guarda: .1, degrau: .13, corte: .3, cortetelha: .25 };
   // Preenche com um fio da mesma cor, para não aparecer emenda entre as peças.
   const pecas = (p, fs, X, Y) => { for (const q of fs) if (!q.fura) p.poli(q.p.map(([x, y]) => [X(x), Y(y)]), { fill: PINTA[q.tipo], stroke: PINTA[q.tipo], lw: .12 }, true); };
+  // Marca por onde o corte passa, na planta: um traço em cada ponta, com a letra e a seta para onde se olha.
+  function marcarCorte(p, c, b, X, Y) {
+    const x = c.eixo === 'x', P = (ao, pe) => x ? [X(c.pos) + pe, ao] : [ao, Y(c.pos) - pe], a = x ? Y(b.y0) - 2.6 : X(b.x0) - 2.6, z = x ? Y(b.y1) + 2.6 : X(b.x1) + 2.6; // pe: para onde se olha
+    for (const [m, n] of [[a, a + 9], [z - 9, z]]) p.poli([P(m, 0), P(n, 0)], { stroke: VERM, lw: .3, dash: [4, .8, .8, .8] }); // só as pontas, para não riscar os nomes
+    for (const q of [a, z]) { p.poli([P(q - 1.1, 0), P(q + 1.1, 0), P(q, 1.9)], { fill: VERM }, true); const [u, w] = P(q, -1.7); p.texto(u, w + (x ? .9 : 1.6), c.letra, { tam: 7.5, neg: true, al: 'c', cor: VERM }); }
+  }
   // Seta de queda da água, com a ponta para onde ela corre.
   function seta(p, x, y, cai, c) {
     const [a, b] = { N: [0, -1], S: [0, 1], O: [-1, 0], L: [1, 0] }[cai], q = (d, f) => [x + a * d - b * f, y + b * d + a * f];
@@ -2883,9 +2902,9 @@ dialog::backdrop{background:#1d2b2880}
 
   /* ---------- páginas ---------- */
   // casa3d: { telhado: nome do tipo, vistas: [{ nome, url }] }, com imagens JPEG na proporção de FOTO. Sem ela, o PDF sai sem a folha.
-  // telhado: tipo do telhado (Telhado.TIPOS). Com ele, saem as folhas de cobertura e fachadas.
+  // telhado: tipo do telhado (Telhado.TIPOS). Com ele, saem as folhas de cobertura e fachadas. cortes: o mesmo, para as folhas de cortes.
   const FOTO = { w: 186, h: 114 };
-  function gerarPDF(planta, { porM2 = 2010, uf = '', nome = '', local = '', cliente = '', marca = {}, casa3d = null, moveis = true, telhado = null, data = new Date() } = {}) {
+  function gerarPDF(planta, { porM2 = 2010, uf = '', nome = '', local = '', cliente = '', marca = {}, casa3d = null, moveis = true, telhado = null, cortes: tlCortes = null, data = new Date() } = {}) {
     const vs = M.pisos(planta), a = M.analisar(planta), gs = a.pisos.map(q => q.montada), g = gs[0], c = M.custo(a, porM2), p = new Papel(), NOME = ['Térreo', 'Primeiro andar'];
     if (!g.fechados.length) throw new Error('A planta não tem cômodos.');
     nome = nome.trim() || planta.titulo || 'Planta da casa'; local = local.trim(); cliente = cliente.trim();
@@ -2907,6 +2926,8 @@ dialog::backdrop{background:#1d2b2880}
       p.texto(LARG - MG, 22.5, dia, { tam: 9, cor: SUAVE, al: 'd' });
     };
 
+    const secoes = tlCortes ? fachadas().cortes(planta, tlCortes) : [];
+
     // 1. Planta baixa
     vs.forEach((planta, i) => {
       const g = gs[i], b = limites(planta.comodos), h = limites(g.fechados), w = b.x1 - b.x0 + 2 * MEIA, alt = b.y1 - b.y0 + 2 * MEIA;
@@ -2914,6 +2935,7 @@ dialog::backdrop{background:#1d2b2880}
       abrir((planta.dois ? 'Planta baixa: ' + NOME[i].toLowerCase() : 'Planta baixa') + (local ? ' · ' + local : ''), 'Escala 1:' + esc);
       const ox = LARG / 2 - w * k / 2, oy = topo + (areaH - alt * k) * .35, X = x => ox + (x - b.x0 + MEIA) * k, Y = y => oy + (y - b.y0 + MEIA) * k;
       desenharCasa(p, planta, g, k, X, Y, moveis ? mobilia().mobiliar(planta, g).moveis : []);
+      for (const c of secoes) marcarCorte(p, c, b, X, Y);
       // Cotas parciais no eixo das paredes; a de fora é o total entre faces externas.
       const fora = { N: Y(b.y0) - 5, S: Y(b.y1) + 8, O: X(b.x0) - 5, L: X(b.x1) + 8 };
       for (const l of ['N', 'S', 'O', 'L']) {
@@ -2933,7 +2955,12 @@ dialog::backdrop{background:#1d2b2880}
       p.texto(MG, 281, 'Imagem ilustrativa.' + (casa3d.telhado ? ' Telhado: ' + casa3d.telhado.toLowerCase() + '.' : '') + ' Cores, telhado, jardim e móveis servem só para dar ideia da casa.', { tam: 7.5, cor: SUAVE });
     }
 
-    if (telhado) folhaCobertura(), folhasFachadas();
+    const TL = () => (typeof module !== 'undefined' && module.exports ? require('./telhado.js') : raiz.Telhado).TIPOS;
+    if (telhado) {
+      folhaCobertura();
+      folhasVistas('Fachadas', ['S', 'N', 'O', 'L'].map(l => fachadas().fachada(planta, l, telhado)), 'Medidas em metros. Direita e esquerda de quem olha a casa da rua. Alturas a partir do piso do térreo. Telhado: ' + TL()[telhado].toLowerCase() + ', como sugestão.');
+    }
+    if (secoes.length) folhasVistas('Cortes', secoes, 'Medidas em metros. As linhas A e B na planta baixa mostram onde a casa foi cortada e para onde se olha. Escuro: parte cortada. Espessura de laje e telhado é só indicação. Fundação, estrutura e madeiramento ficam para o projeto. Telhado: ' + TL()[tlCortes].toLowerCase() + ', como sugestão.');
     function folhaCobertura() {
       const c = fachadas().cobertura(planta, telhado); if (!c.lim) return;
       const topo = 45, aw = W - 30, ah = 262 - topo, doLote = escalaPara(L, P, aw, ah), lote = doLote <= 150, b = lote ? { x0: Math.min(0, c.lim.x0), x1: Math.max(L, c.lim.x1), y0: Math.min(0, c.lim.y0), y1: Math.max(P, c.lim.y1) } : c.lim;
@@ -2948,13 +2975,14 @@ dialog::backdrop{background:#1d2b2880}
       const nota = (telhado === 'platibanda' ? 'Laje atrás de mureta de 60 cm. O caimento da laje e os ralos ficam para o projeto.' : 'Inclinação de 30% e beiral de 50 cm, menos nas divisas e empenas. Setas: queda da água. Linha grossa: cumeeira.' + (c.calha ? ' Na divisa: mureta com calha por dentro.' : '')) + ' Tracejado fino: paredes embaixo.';
       quebrar(nota, W, 7.5).forEach((t, i) => p.texto(MG, 278 + i * 3.6, t, { tam: 7.5, cor: SUAVE }));
     }
-    function folhasFachadas() {
-      const F = fachadas(), fs = ['S', 'N', 'O', 'L'].map(l => F.fachada(planta, l, telhado)), larg = Math.max(...fs.map(q => q.x1 - q.x0)), RESTO = 23, cabem = 278 - 31;
-      // As quatro na mesma escala: a maior em que cabem na largura e em até duas folhas.
+    // Fachadas ou cortes, um embaixo do outro.
+    function folhasVistas(titulo, fs, nota) {
+      const larg = Math.max(...fs.map(q => q.x1 - q.x0)), RESTO = fs[0].eixos ? 30 : 23, cabem = 274 - 31;
+      // Todas na mesma escala: a maior em que cabem na largura e em até duas folhas.
       const dividir = e => { const r = [[]]; let y = 0; for (const q of fs) { const h = q.topo * 10 / e + RESTO; if (y + h > cabem && y) { r.push([]); y = 0; } r.at(-1).push(q); y += h; } return r; };
       const esc = ESCALAS.find(e => larg * 10 / e <= W - 30 && dividir(e).length <= 2) || 1000, k = 10 / esc;
       dividir(esc).forEach((folha, n) => {
-        abrir((n ? 'Fachadas (continuação)' : 'Fachadas') + (local ? ' · ' + local : ''), 'Escala 1:' + esc);
+        abrir(titulo + (n ? ' (continuação)' : '') + (local ? ' · ' + local : ''), 'Escala 1:' + esc);
         const sobra = Math.min(12, (cabem - folha.reduce((s, q) => s + q.topo * k + RESTO, 0)) / folha.length); let y = 31;
         for (const q of folha) {
           p.texto(MG, y + 4, q.nome, { tam: 10, neg: true });
@@ -2965,10 +2993,16 @@ dialog::backdrop{background:#1d2b2880}
           const ns = [...q.niveis, ...(q.topo - q.niveis.at(-1) > 10 ? [q.topo] : [])];
           for (let i = 0; i + 1 < ns.length; i++) cota(p, ox - 5, Y(ns[i + 1]), ox - 5, Y(ns[i]), met(ns[i + 1] - ns[i]));
           if (ns.length > 2) cota(p, ox - 10.5, Y(q.topo), ox - 10.5, chao, met(q.topo), 7.5);
-          if (q.casa) cota(p, X(q.casa[0]), chao + 5.5, X(q.casa[1]), chao + 5.5, met(q.casa[1] - q.casa[0]), 7.5);
+          for (const r of q.nomes || []) { // nome do cômodo, com fundo para as linhas não passarem por cima
+            const w = Math.abs(r.u1 - r.u0) * k - 1.5; let tam = Math.min(8, 8 * w / largura(r.nome, 8, true)); if (tam < 3.5) continue; const lw = largura(r.nome, tam, true) + 1.4, a = tam / PT * 1.25, x = X((r.u0 + r.u1) / 2), y = Y(r.z + 55);
+            p.ret(x - lw / 2, y - a * .72, lw, a, { fill: '#ffffff' }); p.texto(x, y, r.nome, { tam, neg: true, al: 'c' });
+          }
+          if (q.pisos) q.pisos.forEach((z, i) => { const x = X(q.x1) + 2, y = Y(z); p.poli([[x, y], [x + 1.6, y - 1.8], [x - 1.6, y - 1.8]].map(([u, w]) => [u + 1.6, w]), { fill: TINTA }, true); p.poli([[x - 1, y], [x + 13, y]], { stroke: TINTA, lw: .15 }); p.texto(x + 4, y - .8, (i ? '+' : '±') + met(z), { tam: 6.5 }); });
+          const ex = q.eixos || []; for (let i = 0; i + 1 < ex.length; i++) cota(p, X(ex[i]), chao + 5.5, X(ex[i + 1]), chao + 5.5, met(ex[i + 1] - ex[i]));
+          if (q.casa) cota(p, X(q.casa[0]), chao + (q.eixos ? 11.5 : 5.5), X(q.casa[1]), chao + (q.eixos ? 11.5 : 5.5), met(q.casa[1] - q.casa[0]), 7.5);
           y += q.topo * k + RESTO + sobra;
         }
-        p.texto(MG, 281, 'Medidas em metros. Direita e esquerda de quem olha a casa da rua. Alturas a partir do piso do térreo. Telhado: ' + (typeof module !== 'undefined' && module.exports ? require('./telhado.js') : raiz.Telhado).TIPOS[telhado].toLowerCase() + ', como sugestão.', { tam: 7.5, cor: SUAVE });
+        quebrar(nota, W, 7.5).forEach((t, i, l) => p.texto(MG, 281 - (l.length - 1 - i) * 3.6, t, { tam: 7.5, cor: SUAVE }));
       });
     }
 
@@ -3051,7 +3085,7 @@ dialog::backdrop{background:#1d2b2880}
   // nome: [cor do AutoCAD, tipo de linha, espessura em centésimos de mm]
   const CAMADAS = {
     'ARQ-PAREDE': [7, 'CONTINUOUS', 50], 'ARQ-PORTA': [3, 'CONTINUOUS', 18], 'ARQ-JANELA': [4, 'CONTINUOUS', 18], 'ARQ-COBERTURA': [8, 'TRACEJADA', 18],
-    'ARQ-ESCADA': [8, 'CONTINUOUS', 13], 'ARQ-EXTERNO': [3, 'TRACEJADA', 13], 'ARQ-MOBILIARIO': [8, 'CONTINUOUS', 9], 'ARQ-TELHADO': [30, 'CONTINUOUS', 25], 'ARQ-FACHADA': [7, 'CONTINUOUS', 25], 'ARQ-FACHADA-VAO': [4, 'CONTINUOUS', 13], 'ARQ-AMBIENTE': [9, 'CONTINUOUS', 0], 'ARQ-TEXTO': [2, 'CONTINUOUS', 18], 'ARQ-COTA': [1, 'CONTINUOUS', 13], 'ARQ-TERRENO': [6, 'TRACEJADA', 30]
+    'ARQ-ESCADA': [8, 'CONTINUOUS', 13], 'ARQ-EXTERNO': [3, 'TRACEJADA', 13], 'ARQ-MOBILIARIO': [8, 'CONTINUOUS', 9], 'ARQ-TELHADO': [30, 'CONTINUOUS', 25], 'ARQ-FACHADA': [7, 'CONTINUOUS', 25], 'ARQ-FACHADA-VAO': [4, 'CONTINUOUS', 13], 'ARQ-CORTE': [7, 'CONTINUOUS', 50], 'ARQ-CORTE-VISTA': [8, 'CONTINUOUS', 13], 'ARQ-CORTE-MARCA': [1, 'TRACEJADA', 25], 'ARQ-AMBIENTE': [9, 'CONTINUOUS', 0], 'ARQ-TEXTO': [2, 'CONTINUOUS', 18], 'ARQ-COTA': [1, 'CONTINUOUS', 13], 'ARQ-TERRENO': [6, 'TRACEJADA', 30]
   };
   const num = v => { const n = Math.round(v * 1e6) / 1e6; if (!Number.isFinite(n)) throw new Error('medida inválida'); return String(n === 0 ? 0 : n); };
   const met = v => (Math.round(v * 100 + 1e-6) / 100).toFixed(2).replace('.', ',');
@@ -3131,8 +3165,13 @@ dialog::backdrop{background:#1d2b2880}
       D.ent('DIMENSION', 'ARQ-COTA', 'AcDbDimension', 2, n, 10, num(x2), 20, num(y2), 30, 0, 11, num(tx), 21, num(ty), 31, 0, 70, 32, 71, 5, 42, num(b - a), 3, 'GERADOR',
         100, 'AcDbAlignedDimension', 13, num(p1[0]), 23, num(p1[1]), 33, 0, 14, num(p2[0]), 24, num(p2[1]), 34, 0, 50, v ? 90 : 0, 100, 'AcDbRotatedDimension');
     }
+    const secoes = fachadas().cortes(planta, telhado);
     vs.forEach((planta, andar) => {
     const g = M.montar(planta); if (!g.fechados.length) return; dx = andar * (L + 500);
+    for (const c of secoes) { // por onde o corte passa, com a letra e a seta para onde se olha
+      const x = c.eixo === 'x', q = [...planta.comodos.flatMap(r => x ? [r.y, r.y + r.h] : [r.x, r.x + r.w])], a = Math.min(...q) - 25, b = Math.max(...q) + 25, P2 = (ao, pe) => x ? [X(c.pos + pe), Y(ao)] : [X(ao), Y(c.pos - pe)];
+      D.linha('ARQ-CORTE-MARCA', ...P2(a, 0), ...P2(b, 0)); for (const e of [a, b]) { D.poli('ARQ-CORTE-MARCA', [P2(e - 12, 0), P2(e + 12, 0), P2(e, 20)]); D.texto('ARQ-TEXTO', ...P2(e, -20), .2, c.letra); }
+    }
     ret('ARQ-TERRENO', 0, 0, L, P);
     for (const c of g.fechados) if (c.tipo === 'escada') {
       const e = M.escada(c), l = (andar ? [...e.linha].reverse() : e.linha).map(q => [X(q[0]), Y(q[1])]), [a, b] = l.slice(-2), t = Math.atan2(b[1] - a[1], b[0] - a[0]);
@@ -3227,6 +3266,16 @@ dialog::backdrop{background:#1d2b2880}
         const ns = [...f.niveis, ...(f.topo - f.niveis.at(-1) > 10 ? [f.topo] : [])]; for (let i = 0; i + 1 < ns.length; i++) cota(true, U(ns[i]), U(ns[i + 1]), x0, x0 - .7);
         if (ns.length > 2) cota(true, 0, U(f.topo), x0, x0 - 1.2); if (f.casa) cota(false, px(f.casa[0]), px(f.casa[1]), 0, -.6);
         rotulo((x0 + px(f.x1)) / 2, -1.3, f.nome.toUpperCase()); alto = Math.max(alto, U(f.topo)); x0 = px(f.x1) + 4;
+      }
+      for (const f of secoes) {
+        const px = u => x0 + (u - f.x0) / 100;
+        for (const s of f.linhas) D.linha(s.tipo === 'corte' ? 'ARQ-CORTE' : /telha/.test(s.tipo) ? 'ARQ-TELHADO' : 'ARQ-CORTE-VISTA', px(s.a[0]), U(s.a[1]), px(s.b[0]), U(s.b[1]));
+        D.linha('ARQ-CORTE', x0 - .5, 0, px(f.x1) + .5, 0);
+        const ns = [...f.niveis, ...(f.topo - f.niveis.at(-1) > 10 ? [f.topo] : [])]; for (let i = 0; i + 1 < ns.length; i++) cota(true, U(ns[i]), U(ns[i + 1]), x0, x0 - .7);
+        cota(true, 0, U(f.topo), x0, x0 - 1.2); for (let i = 0; i + 1 < f.eixos.length; i++) cota(false, px(f.eixos[i]), px(f.eixos[i + 1]), 0, -.6); if (f.casa) cota(false, px(f.casa[0]), px(f.casa[1]), 0, -1.1);
+        for (const r of f.nomes) { const w = Math.abs(r.u1 - r.u0) / 100 - .1, l = largura(r.nome, 72 / 25.4) / CASA_ALTA; D.texto('ARQ-TEXTO', px((r.u0 + r.u1) / 2), U(r.z + 55), Math.min(.13, w / l), r.nome); }
+        for (const z of f.pisos) D.texto('ARQ-TEXTO', px(f.x1) + .6, U(z) + .12, .1, (z ? '+' : '±') + met(U(z)));
+        rotulo((x0 + px(f.x1)) / 2, -1.8, f.nome.toUpperCase()); alto = Math.max(alto, U(f.topo)); x0 = px(f.x1) + 4;
       }
       ext = { ...ext, x1: Math.max(ext.x1, x0 - 3), y1: Math.max(ext.y1, alto + 1) };
     }
@@ -4286,29 +4335,35 @@ precision mediump float; void main(){}`;
 
   /* ---------- fachada ---------- */
   const CLASSE = { parede: 'parede', mureta: 'parede', oitao: 'parede', laje: 'parede', pilar: 'pilar', viga: 'pilar', testa: 'testa', guarda: 'guarda' };
+  // Portas, portões e janelas vistos de frente. vale: quais entram.
+  function vaos(v, g, z, frente, vale = () => true) {
+    const { ALTURAS } = tres();
+    const vao = (o, z0, z1, t, extra) => {
+      if (o.eixo !== v.eixo || !vale(o)) return; const d = o.pos + v.sinal * MEIA, a = o.ini, b = o.ini + o.larg, cx = (s, e, y0, y1, r = 0) => v.eixo === 'h' ? { x0: s, x1: e, y0: d + r * v.sinal, y1: d + r * v.sinal, z0: z + y0, z1: z + y1 } : { x0: d + r * v.sinal, x1: d + r * v.sinal, y0: s, y1: e, z0: z + y0, z1: z + y1 };
+      frente(cx(a, b, z0, z1), 'parede', { borda: false }); // fecha o buraco da parede
+      frente(cx(a, b, z0, z1, 1), t); for (const [s, e, y0, y1, w = t] of extra) frente(cx(s, e, y0, y1, 2), w);
+    };
+    for (const j of g.janelas) {
+      const z0 = j.alta ? ALTURAS.peitorilBanho : ALTURAS.peitoril, z1 = ALTURAS.porta, a = j.ini, b = a + j.larg, n = j.larg > 170 ? 4 : 2, w = (j.larg - 8) / n;
+      vao(j, z0, z1, 'janela', Array.from({ length: n }, (_, i) => [a + 4 + w * i, a + 4 + w * (i + 1), z0 + 4, z1 - 4, 'vidro']));
+    }
+    for (const o of g.passagens) {
+      const a = o.ini, b = a + o.larg;
+      if (o.modo === 'porta') { const m = o.inv ? a + 9 : b - 9; vao(o, 0, ALTURAS.porta, 'porta', [[a + 4, b - 4, 0, ALTURAS.porta - 4], [m - 2, m + 2, 98, 106]]); }
+      else if (o.modo === 'portao') vao(o, 0, ALTURAS.portao, 'portao', Array.from({ length: 5 }, (_, i) => [a + 3, b - 3, ALTURAS.portao * i / 5, ALTURAS.portao * (i + 1) / 5 - 1]));
+    }
+  }
+  // A face da caixa virada para quem olha.
+  const frenteDe = (v, por) => (c, t, op) => { const z0 = Math.max(0, c.z0); if (c.z1 - z0 < .5) return; const h = v.eixo === 'h', d = h ? (v.sinal > 0 ? c.y1 : c.y0) : (v.sinal > 0 ? c.x1 : c.x0); por(face(v, t, h ? [[c.x0, d, z0], [c.x1, d, z0], [c.x1, d, c.z1], [c.x0, d, c.z1]] : [[d, c.y0, z0], [d, c.y1, z0], [d, c.y1, c.z1], [d, c.y0, c.z1]], op)); };
   function fachada(planta, lado, tipo = 'quatro') {
     const v = LADOS[lado], pisos = M.pisos(planta), T = telhados().telhado(planta, tipo), { ALTURAS, volumes } = tres(), fs = [], por = q => { if (q) fs.push(q); };
-    // A face da caixa virada para quem olha.
-    const frente = (c, t, op) => { const z0 = Math.max(0, c.z0); if (c.z1 - z0 < .5) return; const h = v.eixo === 'h', d = h ? (v.sinal > 0 ? c.y1 : c.y0) : (v.sinal > 0 ? c.x1 : c.x0); por(face(v, t, h ? [[c.x0, d, z0], [c.x1, d, z0], [c.x1, d, c.z1], [c.x0, d, c.z1]] : [[d, c.y0, z0], [d, c.y1, z0], [d, c.y1, c.z1], [d, c.y0, c.z1]], op)); };
+    const frente = frenteDe(v, por);
     pisos.forEach((p, k) => {
       const g = M.montar(p), z = k * M.PISO;
       for (const c of volumes(p, g, { telhado: true })) {
         if (CLASSE[c.tipo]) frente(c, CLASSE[c.tipo]); else if (c.tipo === 'vidro' && Math.abs(c.z0 - z - 5) < .1) frente(c, 'guarda', { fura: true });
       }
-      const vao = (o, z0, z1, t, extra) => {
-        if (o.eixo !== v.eixo) return; const d = o.pos + v.sinal * MEIA, a = o.ini, b = o.ini + o.larg, cx = (s, e, y0, y1, r = 0) => v.eixo === 'h' ? { x0: s, x1: e, y0: d + r * v.sinal, y1: d + r * v.sinal, z0: z + y0, z1: z + y1 } : { x0: d + r * v.sinal, x1: d + r * v.sinal, y0: s, y1: e, z0: z + y0, z1: z + y1 };
-        frente(cx(a, b, z0, z1), 'parede', { borda: false }); // fecha o buraco da parede
-        frente(cx(a, b, z0, z1, 1), t); for (const [s, e, y0, y1, w = t] of extra) frente(cx(s, e, y0, y1, 2), w);
-      };
-      for (const j of g.janelas) {
-        const z0 = j.alta ? ALTURAS.peitorilBanho : ALTURAS.peitoril, z1 = ALTURAS.porta, a = j.ini, b = a + j.larg, n = j.larg > 170 ? 4 : 2, w = (j.larg - 8) / n;
-        vao(j, z0, z1, 'janela', Array.from({ length: n }, (_, i) => [a + 4 + w * i, a + 4 + w * (i + 1), z0 + 4, z1 - 4, 'vidro']));
-      }
-      for (const o of g.passagens) {
-        const a = o.ini, b = a + o.larg;
-        if (o.modo === 'porta') { const m = o.inv ? a + 9 : b - 9; vao(o, 0, ALTURAS.porta, 'porta', [[a + 4, b - 4, 0, ALTURAS.porta - 4], [m - 2, m + 2, 98, 106]]); }
-        else if (o.modo === 'portao') vao(o, 0, ALTURAS.portao, 'portao', Array.from({ length: 5 }, (_, i) => [a + 3, b - 3, ALTURAS.portao * i / 5, ALTURAS.portao * (i + 1) / 5 - 1]));
-      }
+      vaos(v, g, z, frente);
     });
     for (const c of T.caixas) frente(c, CLASSE[c.tipo] || 'parede');
     for (const f of T.faces) if (f.tipo !== 'laje') por(face(v, f.tipo === 'telha' ? 'telha' : 'parede', f.p));
@@ -4332,7 +4387,7 @@ precision mediump float; void main(){}`;
     const ate = (l, x, y) => { const dx = l.b[0] - l.a[0], dy = l.b[1] - l.a[1], t = Math.max(0, Math.min(1, ((x - l.a[0]) * dx + (y - l.a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - l.a[0] - dx * t, y - l.a[1] - dy * t); };
     for (const l of grupos.values()) {
       let m = null;
-      for (const f of l) for (let x = f.x0 + 12; x < f.x1; x += 25) for (let y = f.y0 + 12; y < f.y1; y += 25) if (corte(f, [x - .1, y], [x + .1, y], 0) && visivel(fs, f, x, y)) { const d = Math.min(...ls.map(q => ate(q, x, y)), ...setas.map(s => Math.hypot(s.x - x, s.y + y) - 70)); if (!m || d > m.d) m = { x, y: -y, d, cai: f.cai }; }
+      for (const f of l) for (let x = f.x0 + 12; x < f.x1; x += 25) for (let y = f.y0 + 12; y < f.y1; y += 25) if (corte(f, [x - .1, y], [x + .1, y], 0)) { const d = Math.min(...ls.map(q => ate(q, x, y)), ...setas.map(s => Math.hypot(s.x - x, s.y + y) - 70)); if ((!m || d > m.d) && visivel(fs, f, x, y)) m = { x, y: -y, d, cai: f.cai }; }
       if (m && m.d > 25) setas.push(m);
     }
     const caixas = [...T.caixas], lim = caixas.length ? { x0: Math.min(...caixas.map(c => c.x0)), x1: Math.max(...caixas.map(c => c.x1)), y0: Math.min(...caixas.map(c => c.y0)), y1: Math.max(...caixas.map(c => c.y1)) } : null;
@@ -4341,7 +4396,82 @@ precision mediump float; void main(){}`;
       paredes: pisos.map(p => p.comodos.filter(c => !M.aberto(c)).map(c => ({ x: c.x - MEIA, y: c.y - MEIA, w: c.w + 2 * MEIA, h: c.h + 2 * MEIA }))) };
   }
 
-  const api = { fachada, cobertura, linhas, LADOS };
+  /* ---------- cortes ---------- */
+  // Onde cada corte passa: pela escada, se ela correr nesse sentido; se não, por onde pega mais cômodos, portas e janelas sem andar por dentro de uma parede.
+  const plano = (q, pos) => q === 'x' ? { letra: 'A', eixo: 'x', pos, lado: 'O', nome: 'Corte AA (no comprimento)' } : { letra: 'B', eixo: 'y', pos, lado: 'S', nome: 'Corte BB (na largura)' };
+
+  // Lugar livre mais perto de onde a pessoa pôs o corte (de 5 em 5 cm): dentro da casa e fora das paredes. Sem lugar, null.
+  function encaixar(planta, q, v) {
+    const u = q === 'x' ? 'w' : 'h', gs = M.pisos(planta).map(p => M.montar(p)), fs = gs.flatMap(g => g.fechados), e = M.escadaDe(planta); if (!fs.length) return null;
+    const eixos = [...new Set(fs.flatMap(r => [r[q], r[q] + r[u]]))], degraus = e ? M.escada(e).degraus.flatMap(d => [d[q + '0'], d[q + '1']]) : [], a = Math.min(...eixos) + MEIA + 20, b = Math.max(...eixos) - MEIA - 20; let bom = null;
+    for (let p = Math.ceil(a / 5) * 5; p <= b; p += 5) if ((bom === null || Math.abs(p - v) < Math.abs(bom - v)) && !eixos.some(x => Math.abs(x - p) < MEIA + 5) && !degraus.some(x => Math.abs(x - p) < 2) && gs[0].fechados.some(r => p > r[q] && p < r[q] + r[u])) bom = p;
+    return bom;
+  }
+
+  function planos(planta) {
+    const pisos = M.pisos(planta), gs = pisos.map(p => M.montar(p)), e = M.escadaDe(planta), aoLongo = e && (e.boca === 'N' || e.boca === 'S') ? 'x' : 'y';
+    return ['x', 'y'].map(q => {
+      const v = (planta.cortes || {})[q], fixo = Number.isFinite(v) ? encaixar(planta, q, v) : null; if (fixo !== null) return plano(q, fixo);
+      const u = q === 'x' ? 'w' : 'h', fs = gs.flatMap(g => g.fechados), eixo = q === 'x' ? 'h' : 'v'; let a = Math.min(...fs.map(r => r[q])) + MEIA + 20, b = Math.max(...fs.map(r => r[q] + r[u])) - MEIA - 20;
+      if (e && q === aoLongo) { const d = M.escada(e).degraus.filter(d => d.n !== 9), l = d.map(d => [d[q + '0'], d[q + '1']]).sort((m, n) => m[0] - n[0]), f = q === 'x' ? l[0] : l.at(-1); a = f[0] + 15; b = f[1] - 15; } // o lance mais perto de quem olha
+      let melhor = null;
+      for (let p = Math.ceil(a / 5) * 5; p <= b || !melhor; p += 5) {
+        let n = -Math.abs(p - (a + b) / 2) / 2000;
+        for (const g of gs) {
+          for (const r of g.fechados) { if (p > r[q] + MEIA && p < r[q] + r[u] - MEIA) n += 1 + (/^banho|cozinha/.test(r.tipo) ? .4 : 0); else if (Math.abs(p - r[q]) <= MEIA + 5 || Math.abs(p - r[q] - r[u]) <= MEIA + 5) n -= 3; }
+          for (const o of [...g.janelas, ...g.passagens]) if (o.eixo === eixo && p > o.ini + 15 && p < o.ini + o.larg - 15) n += .4;
+        }
+        if (!melhor || n > melhor.n) melhor = { n, p }; if (p > b) break;
+      }
+      return plano(q, melhor.p);
+    });
+  }
+  function cortar(planta, plano, tipo = 'quatro') {
+    const v = LADOS[plano.lado], pisos = M.pisos(planta), T = telhados().telhado(planta, tipo), { ALTURAS, volumes } = tres(), fs = [], por = q => { if (q) fs.push(q); }, frente = frenteDe(v, por);
+    const q = plano.eixo, c0 = plano.pos, a0 = q + '0', a1 = q + '1', i = q === 'x' ? 0 : 1, alem = c => q === 'x' ? c[a0] >= c0 : c[a1] <= c0, passa = c => c[a0] < c0 && c[a1] > c0, o = q === 'x' ? 'y' : 'x', dobro = pisos.length > 1;
+    const plana = (t, ps, atras = -2, op) => por(face(v, t, ps.map(([u, z]) => { const d = c0 + (q === 'x' ? atras : -atras); return q === 'x' ? [d, u, z] : [u, d, z]; }), op));
+    const cheias = [], fatia = (c, t) => { const z0 = Math.max(0, c.z0 % 1 ? c.z0 - .5 : c.z0); if (t === 'corte') cheias.push([c[o + 0], c[o + 1], z0, c.z1]); plana(t, [[c[o + 0], z0], [c[o + 1], z0], [c[o + 1], c.z1], [c[o + 0], c.z1]]); };
+    pisos.forEach((p, k) => {
+      const g = M.montar(p), z = k * M.PISO;
+      for (const b of volumes(p, g, { telhado: true })) {
+        const c = b.tipo === 'laje' ? { ...b, z1: Math.min(b.z1, z) } : b.tipo === 'degrau' && b.z0 === 3 ? { ...b, z0: 0 } : b, guarda = c.tipo === 'vidro' && Math.abs(c.z0 - z - 5) < .1, t = c.tipo === 'degrau' ? 'degrau' : CLASSE[c.tipo];
+        if (passa(c)) { if (t) fatia(c, 'corte'); else if (c.tipo === 'vidro') fatia({ ...c, [o + 0]: c[o + 0] - 1.5, [o + 1]: c[o + 1] + 1.5 }, 'vidro'); }
+        else if (alem(c)) { if (t) frente(c, t); else if (guarda) frente(c, 'guarda', { fura: true }); }
+      }
+      vaos(v, g, z, frente, w => q === 'x' ? w.pos - MEIA >= c0 : w.pos + MEIA <= c0);
+    });
+    for (const c of T.caixas) if (passa(c)) fatia(c, 'corte'); else if (alem(c)) frente(c, CLASSE[c.tipo] || 'parede');
+    // Telhado: a parte de trás aparece; onde o plano passa fica o perfil, só com a água mais alta de cada ponto.
+    const perfis = [], empenas = [];
+    for (const f of T.faces) if (f.tipo !== 'laje') {
+      const d = r => (q === 'x' ? 1 : -1) * (r[i] - c0), at = [], cruz = [];
+      f.p.forEach((r, j) => { const n = f.p[(j + 1) % f.p.length], a = d(r), b = d(n); if (a >= 0) at.push(r); if ((a > 0 && b < 0) || (a < 0 && b > 0)) { const k = a / (a - b), m = r.map((x, w) => x + (n[w] - x) * k); at.push(m); cruz.push(m); } });
+      if (at.length > 2) por(face(v, f.tipo === 'telha' ? 'telha' : 'parede', at));
+      if (cruz.length === 2) { const [a, b] = cruz.map(r => [r[1 - i], r[2]]).sort((m, n) => m[0] - n[0] || m[1] - n[1]), nivel = dobro && Math.min(...f.p.map(r => r[2])) > M.PISO + 200 ? 1 : 0; if (f.tipo === 'telha') perfis.push({ a, b, nivel }); else if (b[1] - a[1] > 6) { const s = -Math.sign(f.n[1 - i]) || 1; empenas.push({ a, b, s, nivel }); } }
+    }
+    const zEm = (s, u) => s.a[1] + (s.b[1] - s.a[1]) * (u - s.a[0]) / (s.b[0] - s.a[0]);
+    perfis.forEach((s, n) => {
+      if (s.b[0] - s.a[0] < .5) return; let ts = [[s.a[0], s.b[0]]];
+      perfis.forEach((r, m) => {
+        if (m === n || r.nivel !== s.nivel) return; const x0 = Math.max(s.a[0], r.a[0]), x1 = Math.min(s.b[0], r.b[0]); if (x1 - x0 < .1) return;
+        const e = m < n ? -.01 : .01, d0 = zEm(r, x0) - zEm(s, x0) - e, d1 = zEm(r, x1) - zEm(s, x1) - e; if (d0 <= 0 && d1 <= 0) return; const x = d0 > 0 && d1 > 0 ? 0 : x0 + (x1 - x0) * d0 / (d0 - d1);
+        ts = tirar(ts, d0 > 0 ? x0 : x, d1 > 0 ? x1 : x);
+      });
+      const base = s.nivel * M.PISO + ALTURAS.parede + 12.5;
+      for (const [a, b] of ts) if (b - a > .5) { const za = zEm(s, a), zb = zEm(s, b); plana('cortetelha', [[a, za], [b, zb], [b, zb - 8], [a, za - 8]]); if (Math.max(za, zb) - base > 1) plana('vazio', [[a, base], [b, base], [b, Math.max(base, zb - 1)], [a, Math.max(base, za - 1)]], -1, { borda: false }); }
+    });
+    // Empena: só a de fora. Entre dois telhados, ou encostada na parede do andar de cima, ela não existe na obra.
+    const parede = (u, z) => cheias.some(r => u > r[0] && u < r[1] && z > r[2] && z < r[3]);
+    const tem = (u, n) => perfis.some(r => r.nivel === n && u > r.a[0] && u < r.b[0]);
+    for (const { a, b, s, nivel } of empenas) if (!(tem(a[0] - 15, nivel) && tem(a[0] + 15, nivel)) && !parede(a[0] - s * 5, Math.max(a[1], M.PISO) + 5)) plana('corte', [[a[0], a[1]], [a[0] + s * 10, a[1]], [a[0] + s * 10, b[1] - 4], [a[0], b[1] - 4]]);
+    const us = fs.flatMap(f => [f.x0, f.x1]), uDe = w => q === 'x' ? v.f(0, w, 0)[0] : v.f(w, 0, 0)[0], w = q === 'x' ? 'h' : 'w', u = q === 'x' ? 'w' : 'h', dentro = r => c0 > r[q] && c0 < r[q] + r[u];
+    const nomes = pisos.flatMap((p, k) => p.comodos.filter(r => r.tipo !== 'escada' && !M.solto(r) && dentro(r)).map(r => { const e = M.aberto(r) ? 0 : MEIA; return { nome: r.nome, u0: uDe(r[o] + e), u1: uDe(r[o] + r[w] - e), z: k * M.PISO }; }));
+    const eixos = [...new Set(pisos[0].comodos.filter(r => !M.aberto(r) && dentro(r)).flatMap(r => [uDe(r[o]), uDe(r[o] + r[w])]))].sort((m, n) => m - n), topo = Math.max(...fs.map(f => f.y1)), H = ALTURAS.parede;
+    return { ...plano, faces: ordenar(fs), linhas: linhas(fs), x0: Math.min(...us), x1: Math.max(...us), topo, nomes, eixos, casa: eixos.length ? [eixos[0] - MEIA, eixos.at(-1) + MEIA] : null, niveis: dobro ? [0, H, M.PISO, M.PISO + H] : [0, H], pisos: dobro ? [0, M.PISO] : [0] };
+  }
+  const cortes = (planta, tipo) => planos(planta).map(p => cortar(planta, p, tipo));
+
+  const api = { fachada, cobertura, cortes, planos, encaixar, linhas, LADOS };
   if (no) module.exports = api; else raiz.Fachadas = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -4444,10 +4574,10 @@ precision mediump float; void main(){}`;
   }
 
   function escrever(planta, { uf = '', porM2 = 0 } = {}) {
-    const r = planta.recuos, o = planta.opcoes || {};
+    const r = planta.recuos, o = planta.opcoes || {}, k = planta.cortes || {}, cortes = [k.x || 0, k.y || 0], tem = cortes.some(Boolean); // cortes: 0 é o lugar escolhido pelo app
     return para64(JSON.stringify([1, [planta.lote.L, planta.lote.P], r ? [r.frente, r.lado, r.fundo] : 0,
       [planta.partido, planta.posicao, planta.fundoCasa, planta.padrao].map(x => x || ''), [...[planta.invY, planta.espelho, o.cozinhaAberta, o.mcmv].map(x => x ? 1 : 0), ...(TELHADOS.indexOf(planta.telhado) > 0 ? [TELHADOS.indexOf(planta.telhado)] : [])],
-      planta.areaAlvo || 0, planta.titulo || '', comodosPara(planta.comodos), planta.ajustes || {}, uf, porM2, ...(planta.cima ? [[comodosPara(planta.cima.comodos), planta.cima.ajustes || {}]] : [])]));
+      planta.areaAlvo || 0, planta.titulo || '', comodosPara(planta.comodos), planta.ajustes || {}, uf, porM2, ...(planta.cima ? [[comodosPara(planta.cima.comodos), planta.cima.ajustes || {}]] : tem ? [0] : []), ...(tem ? [cortes] : [])]));
   }
 
   const exigir = ok => { if (!ok) throw new Error('link inválido'); };
@@ -4477,7 +4607,7 @@ precision mediump float; void main(){}`;
   function ler(texto) {
     try {
       exigir(typeof texto === 'string' && texto.length > 0 && texto.length <= MAX);
-      const [v, lote, rec, nomes, sins, alvo, titulo, comodos, aj, uf, porM2, cima] = JSON.parse(de64(texto));
+      const [v, lote, rec, nomes, sins, alvo, titulo, comodos, aj, uf, porM2, cima, cortes] = JSON.parse(de64(texto));
       exigir(v === 1);
       const partidos = Object.keys(M.PARTIDOS), op = (x, l) => x === '' ? undefined : um(x, l);
       const planta = {
@@ -4489,6 +4619,7 @@ precision mediump float; void main(){}`;
       if (rec) planta.recuos = { frente: num(rec[0], 0, 20000), lado: num(rec[1], 0, 20000), fundo: num(rec[2], 0, 20000) };
       if (sins[1]) planta.espelho = true;
       if (sins[4]) planta.telhado = TELHADOS[int(sins[4], 1, TELHADOS.length - 1)];
+      if (cortes) { const x = int(cortes[0], 0, 20000), y = int(cortes[1], 0, 20000); if (x || y) planta.cortes = { ...(x ? { x } : {}), ...(y ? { y } : {}) }; }
       for (const p of M.pisos(planta)) exigir(new Set(p.comodos.map(c => c.id)).size === p.comodos.length && M.valida(p.comodos, planta.lote) === null);
       if (planta.cima) { const [a, b] = M.pisos(planta).map(p => p.comodos.filter(c => c.tipo === 'escada')); exigir(a.length === 1 && b.length === 1 && ['x', 'y', 'w', 'h', 'boca', 'inv'].every(k => a[0][k] === b[0][k])); } // a escada é a mesma nos dois andares
       M.analisar(planta);
@@ -5086,6 +5217,12 @@ precision mediump float; void main(){}`;
   const verMobilia = on => { $('#moveisPlanta').checked = $('#verMoveis').checked = on; pintarTela(); };
   $('#moveisPlanta').onchange = e => verMobilia(e.target.checked);
 
+  // Cortes: a posição escolhida fica na planta; o que não foi mexido continua automático.
+  const Fa = () => window.Fachadas, linhasCorte = () => $('#verCortes').checked && !em3d && !previa && !pondo && analise.pisos[0].montada.fechados.length ? Fa().planos(planta) : null;
+  function porCorte(base, q, v) { const pos = Fa().encaixar(base, q, v); if (pos === null) return base; const n = M.copiar(base); n.cortes = { ...n.cortes, [q]: pos }; return n; }
+  $('#verCortes').onchange = pintarTela;
+  $('#cortesAuto').onclick = () => { const n = M.copiar(planta); delete n.cortes; mudar(n, 'Os cortes voltaram para o lugar automático.'); $('#verCortes').focus({ preventScroll: true }); };
+
   function pintarTela() {
     if (!planta.cima) nivel = 0; analise = M.analisar(planta);
     $('#andares').hidden = !planta.cima; for (const b of $('#andares').children) b.setAttribute('aria-pressed', +b.dataset.nivel === nivel);
@@ -5093,8 +5230,8 @@ precision mediump float; void main(){}`;
     const t = $('#tela'), w = t.clientWidth || 600, alt = innerHeight * .78, L = planta.lote.L + 190, P = planta.lote.P + 190;
     $('#vazio').hidden = em3d || !!planta.comodos.length;
     if (em3d) previa = pondo = null;
-    if (!em3d) { const v = previa ? M.piso(previa.planta, nivel) : aqui(); t.innerHTML = D.desenhar(v, previa ? M.analisar(previa.planta).pisos[nivel] : analise.pisos[nivel], { moveis: !$('#moveisPlanta').checked || arrasto || pondo ? null : previa ? mobilia(previa.planta, nivel, M.analisar(previa.planta).pisos[nivel].montada).moveis : mobilia(planta, nivel, analise.pisos[nivel].montada).moveis, sel: previa || pondo ? null : sel, escala: Math.max(L / w, P / alt) }); if (pondo) pintarParedes(); }
-    pintarFaixa();
+    if (!em3d) { const v = previa ? M.piso(previa.planta, nivel) : aqui(); t.innerHTML = D.desenhar(v, previa ? M.analisar(previa.planta).pisos[nivel] : analise.pisos[nivel], { moveis: !$('#moveisPlanta').checked || arrasto || pondo ? null : previa ? mobilia(previa.planta, nivel, M.analisar(previa.planta).pisos[nivel].montada).moveis : mobilia(planta, nivel, analise.pisos[nivel].montada).moveis, cortes: linhasCorte(), sel: previa || pondo ? null : sel, escala: Math.max(L / w, P / alt) }); if (pondo) pintarParedes(); }
+    pintarFaixa(); $('#notaCortes').hidden = !linhasCorte(); $('#cortesAuto').disabled = !planta.cortes;
     const c = M.custo(analise, porM2);
     $('#resumo').innerHTML = `<div><span>Área construída</span><b>${m2(analise.fechada)}</b></div><div><span>Custo estimado</span><b>${mil(c.min)} a ${mil(c.max)}</b><small id="difTotal" class="dif" hidden></small></div>`;
   }
@@ -5281,6 +5418,8 @@ precision mediump float; void main(){}`;
   function cmPorPixel() { const m = tela.querySelector('svg').getScreenCTM(); return 1 / m.a; }
   tela.onpointerdown = e => {
     if (e.button || previa || pondo) return;
+    const corte = e.target.closest('.corte')?.dataset.corte;
+    if (corte) { e.preventDefault(); tela.setPointerCapture(e.pointerId); arrasto = { corte, pos: Fa().planos(planta).find(c => c.eixo === corte).pos, x: e.clientX, y: e.clientY, k: cmPorPixel(), base: planta, andou: false }; return; }
     const alca = e.target.closest('.alca'), corpo = e.target.closest('.com.sel');
     if (!alca && !corpo) return;
     e.preventDefault(); tela.setPointerCapture(e.pointerId);
@@ -5291,6 +5430,7 @@ precision mediump float; void main(){}`;
     const dx = (e.clientX - arrasto.x) * arrasto.k, dy = (e.clientY - arrasto.y) * arrasto.k;
     if (!arrasto.andou && Math.hypot(e.clientX - arrasto.x, e.clientY - arrasto.y) < 4) return;
     arrasto.andou = true;
+    if (arrasto.corte) { planta = porCorte(arrasto.base, arrasto.corte, arrasto.pos + (arrasto.corte === 'x' ? dx : dy)); pintarTela(); return; }
     const l = arrasto.lado;
     let r = M.noPiso(arrasto.base, nivel, p => l ? M.moverParede(p, sel, l, l === 'L' || l === 'O' ? dx : dy) : moverComodo(p, sel, dx, dy));
     arrasto.erro = r.erro; if (r.planta) { planta = r.planta; pintarTela(); mostrarDif(arrasto.base); }
@@ -5312,12 +5452,17 @@ precision mediump float; void main(){}`;
     if (erro) avisar(ERROS[erro]);
   }
   let engolir = false;
+  tela.onkeydown = e => { // setas movem o corte focado e passam por cima das paredes
+    const q = e.target.closest?.('.corte')?.dataset.corte, s = { x: { ArrowLeft: -1, ArrowRight: 1 }, y: { ArrowUp: -1, ArrowDown: 1 } }[q]?.[e.key]; if (!s) return; e.preventDefault();
+    const pos = Fa().planos(planta).find(c => c.eixo === q).pos; for (let d = 5; d <= 300; d += 5) { const p = Fa().encaixar(planta, q, pos + s * d); if (p !== null && (p - pos) * s > 0) { mudar(porCorte(planta, q, p)); break; } }
+    tela.querySelector(`[data-corte="${q}"]`)?.focus({ preventScroll: true });
+  };
   tela.onpointerup = soltar; tela.onpointercancel = soltar;
   tela.onclick = e => {
     if (engolir) { engolir = false; return; }
     if (previa) return;
     if (pondo) { const r = e.target.closest('[data-par]'); if (!r) return avisar('Toque em uma das faixas coloridas, ou em Cancelar.'); const w = pondo.l[+r.dataset.par], q = new DOMPoint(e.clientX, e.clientY).matrixTransform(tela.querySelector('svg').getScreenCTM().inverse()); return porJanelaEm(w, w.eixo === 'v' ? q.y : q.x); }
-    if (e.target.closest('.alca')) return;
+    if (e.target.closest('.alca, .corte')) return;
     const a = e.target.closest('[data-k]'), c = e.target.closest('[data-c]');
     sel = a ? a.dataset.k : c ? c.dataset.c : null; pintar();
   };
@@ -5415,7 +5560,7 @@ precision mediump float; void main(){}`;
   manche.onpointermove = e => { if (e.pointerId === mancheDedo) mancheMover(e); };
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) manche.addEventListener(n, e => { if (e.pointerId === mancheDedo) mancheSoltar(); });
   function modo(tres) {
-    em3d = tres; if (!tres) { $('#semLugar').hidden = true; if (vista) { vista.mando = [0, 0]; vista.teclas.clear(); } } $('#tela').hidden = $('#movel2d').hidden = tres; $('#tres').hidden = !tres;
+    em3d = tres; if (!tres) { $('#semLugar').hidden = true; if (vista) { vista.mando = [0, 0]; vista.teclas.clear(); } } $('#tela').hidden = $('#movel2d').hidden = $('#cortes2d').hidden = tres; if (tres) $('#notaCortes').hidden = true; $('#tres').hidden = !tres;
     $('#modo2').setAttribute('aria-pressed', !tres); $('#modo3').setAttribute('aria-pressed', tres);
     $('#dica').textContent = tres ? DICA3D : 'Toque em um cômodo para puxar as paredes. Toque em uma porta ou janela para mudá-la.';
   }
@@ -5455,7 +5600,7 @@ precision mediump float; void main(){}`;
   };
 
   /* PDF */
-  let dadosPdf = { nome: '', local: '', cliente: '' }, sem3d = false, semDesenhos = false; // o que a pessoa dispensou no PDF; vale até fechar o app
+  let dadosPdf = { nome: '', local: '', cliente: '' }, sem3d = false, semDesenhos = false, semCortes = false; // o que a pessoa dispensou no PDF; vale até fechar o app
   // A marca vale para todas as plantas e não vai no link nem na cópia.
   const MARCA = 'gerador-de-plantas-marca', fPdf = $('#formPdf').elements;
   let marca = { nome: '', contato: '', logo: '' }, logoNova = '';
@@ -5477,18 +5622,18 @@ precision mediump float; void main(){}`;
     if (!planta.comodos.some(c => !M.aberto(c))) return avisar('Adicione um cômodo antes de baixar o PDF.');
     for (const k of ['nome', 'local', 'cliente']) fPdf[k].value = dadosPdf[k];
     fPdf.moveis.checked = $('#moveisPlanta').checked;
-    fPdf.casa3d.checked = !sem3d; fPdf.desenhos.checked = !semDesenhos; fPdf.telhado.value = planta.telhado || 'quatro';
+    fPdf.casa3d.checked = !sem3d; fPdf.desenhos.checked = !semDesenhos; fPdf.cortes.checked = !semCortes; fPdf.telhado.value = planta.telhado || 'quatro';
     fPdf.autor.value = marca.nome; fPdf.contato.value = marca.contato; logoNova = marca.logo; $('#notaLogo').textContent = ''; pintarLogo(); $('#marcaPdf').open = !(marca.nome || marca.contato || marca.logo); $('#dlgPdf').showModal();
   };
   $('#fecharPdf').onclick = () => $('#dlgPdf').close();
   $('#formPdf').onsubmit = () => {
     dadosPdf = { nome: fPdf.nome.value, local: fPdf.local.value, cliente: fPdf.cliente.value }; guardar();
     marca = { nome: fPdf.autor.value.trim(), contato: fPdf.contato.value.trim(), logo: logoNova };
-    const tipo = fPdf.telhado.value; sem3d = !fPdf.casa3d.checked; semDesenhos = !fPdf.desenhos.checked;
+    const tipo = fPdf.telhado.value; sem3d = !fPdf.casa3d.checked; semDesenhos = !fPdf.desenhos.checked; semCortes = !fPdf.cortes.checked;
     let guardou = true; try { localStorage.setItem(MARCA, JSON.stringify(marca)); } catch (e) { guardou = false; }
     try {
       const vistas = sem3d ? null : fotosPdf(tipo), falta = !sem3d && !vistas ? ' Este aparelho não abriu o 3D, então saiu sem a folha da casa.' : '';
-      baixar(window.PlantaPDF.gerarPDF(planta, { porM2, uf, ...dadosPdf, marca, moveis: fPdf.moveis.checked, telhado: semDesenhos ? null : tipo, casa3d: vistas && { telhado: window.Telhado.TIPOS[tipo], vistas } }), 'application/pdf', window.PlantaPDF.nomeArquivo(dadosPdf.nome));
+      baixar(window.PlantaPDF.gerarPDF(planta, { porM2, uf, ...dadosPdf, marca, moveis: fPdf.moveis.checked, telhado: semDesenhos ? null : tipo, cortes: semCortes ? null : tipo, casa3d: vistas && { telhado: window.Telhado.TIPOS[tipo], vistas } }), 'application/pdf', window.PlantaPDF.nomeArquivo(dadosPdf.nome));
       avisar((guardou ? 'PDF gerado. Veja na pasta de downloads.' : 'PDF gerado, mas não consegui guardar sua marca neste aparelho.') + falta);
     } catch (e) { console.error(e); avisar('Não consegui gerar o PDF desta planta.'); }
   };
