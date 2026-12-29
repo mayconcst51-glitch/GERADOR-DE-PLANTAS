@@ -2354,16 +2354,30 @@ dialog::backdrop{background:#1d2b2880}
   // Distâncias da casa às quatro divisas. Faixa de poucos centímetros junto ao muro não serve para nada: a mudança que cria uma é descartada.
   const sobras = p => ['N', 'S', 'O', 'L'].map(l => Math.min(...M.tudo(p).filter(c => !M.aberto(c)).map(c => recuo(c, l, p.lote))));
   const faixaInutil = (a, b) => b.some((d, k) => d > 5 && d < 60 && d < a[k] - .01);
+  // Banheiros de cada andar a que se chega, da entrada ou da escada, sem passar por quarto nem por outro cômodo reservado.
+  const PASSA = ['corredor', 'escada', 'sala', 'salaTV', 'jantar', 'cozinha', 'lavanderia'];
+  function banhosLivres(planta) {
+    return M.pisos(planta).map((v, i) => {
+      const g = M.montar(v), ini = i ? M.escadaDe(v) : g.entrada && g.porId[g.entrada.a], fila = ini ? [ini] : g.fechados.filter(c => PASSA.includes(c.tipo)), vistos = new Set(fila);
+      for (const c of fila) if (PASSA.includes(c.tipo)) for (const p of g.passagens) if (p.b && (p.a === c.id || p.b === c.id)) { const o = g.porId[p.a === c.id ? p.b : p.a]; if (o && !vistos.has(o)) { vistos.add(o); fila.push(o); } }
+      return { lavabo: fila.some(c => ['banho', 'lavabo'].includes(c.tipo)), banho: fila.some(c => c.tipo === 'banho'), quartos: v.comodos.filter(c => c.tipo === 'quarto').length, tem: v.comodos.some(c => c.tipo === 'banho') };
+    });
+  }
+  // Verdadeiro quando a mudança fecha o banheiro de uso comum: o único do andar, ou o que mais de um quarto divide.
+  function fechaBanheiro(antes, planta) {
+    const semBanho = antes.reduce((s, a) => s + (a.tem ? 0 : a.quartos), 0); // quartos que usam o banheiro do outro andar
+    return banhosLivres(planta).some((d, i) => antes[i].lavabo && !d.lavabo || antes[i].banho && !d.banho && antes[i].quartos + semBanho > 1);
+  }
   // Devolve até "max" soluções: { texto, planta, resolve: [títulos], surge: [títulos], andar }.
   function solucoes(planta, aviso, max = 4) {
     const antes = M.analisar(planta), alvo = chave(aviso), i = aviso.andar || 0, tinha = new Set(antes.avisos.map(chave)), peso0 = soma(antes.avisos), boas = [], feitos = new Set(); if (!tinha.has(alvo)) return [];
-    const local = planta.cima && aviso.id, eram = sobras(planta);
+    const local = planta.cima && aviso.id, eram = sobras(planta), livres = banhosLivres(planta);
     for (const c of candidatos(planta, aviso)) {
       if (!c.p) continue; const forma = JSON.stringify([M.pisos(c.p).map(p => [p.comodos.map(o => [o.id, o.x, o.y, o.w, o.h, o.boca, o.inv]), p.ajustes])]); if (feitos.has(forma)) continue; feitos.add(forma);
       if (M.pisos(c.p).some(p => M.valida(p.comodos, p.lote)) || faixaInutil(eram, sobras(c.p))) continue;
       if (local && M.analisar(M.piso(c.p, i)).avisos.some(a => a.titulo === aviso.titulo)) continue; // confere só esse andar primeiro, que é mais rápido
       const an = M.analisar(c.p), tem = new Set(an.avisos.map(chave)); if (tem.has(alvo)) continue;
-      const surge = an.avisos.filter(a => !tinha.has(chave(a))), peso = soma(an.avisos); if (surge.some(a => a.nivel === 'erro') || peso >= peso0) continue;
+      const surge = an.avisos.filter(a => !tinha.has(chave(a))), peso = soma(an.avisos); if (surge.some(a => a.nivel === 'erro') || peso >= peso0 || fechaBanheiro(livres, c.p)) continue;
       boas.push({ g: c.g, so: c.so, v: (peso0 - peso) * 2 + (an.nota - antes.nota) * .5 - c.x, texto: c.t, planta: c.p, andar: i, surge: surge.map(a => a.titulo), resolve: antes.avisos.filter(a => chave(a) !== alvo && !tem.has(chave(a))).map(a => a.titulo) });
     }
     const sai = [], usos = {};
