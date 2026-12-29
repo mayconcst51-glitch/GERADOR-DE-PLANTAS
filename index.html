@@ -142,6 +142,7 @@ aside{min-width:0}
 .par{display:flex!important;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
 .painel .par select{width:auto;margin:0}
 .marca-j{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-right:16px}
+.marca-j[hidden]{display:none}#movel2d{margin:0 0 4px}
 .marca-j input{width:20px;height:20px;margin:0;accent-color:var(--verde)}
 .bts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .perigo{color:var(--erro)}
@@ -374,7 +375,7 @@ dialog::backdrop{background:#1d2b2880}
       <label class="add"><span class="oculto">Adicionar cômodo</span><select id="adicionar"></select></label>
     </div>
     <div class="mesa">
-      <div class="folha"><div class="modo andares" id="andares" role="group" aria-label="Andar" hidden><button type="button" data-nivel="0">Térreo</button><button type="button" data-nivel="1">Primeiro andar</button></div><div id="faixa" class="faixaP" role="status" hidden></div><b id="dif" class="dif" hidden></b><div id="tela"></div><div id="vazio" hidden><p><b>Terreno vazio</b>Comece pela sala. Os outros cômodos encostam nela.</p><button type="button" class="pri" data-por="sala">Colocar a sala</button></div>
+      <div class="folha"><div class="modo andares" id="andares" role="group" aria-label="Andar" hidden><button type="button" data-nivel="0">Térreo</button><button type="button" data-nivel="1">Primeiro andar</button></div><div id="faixa" class="faixaP" role="status" hidden></div><b id="dif" class="dif" hidden></b><label class="marca-j" id="movel2d"><input type="checkbox" id="moveisPlanta" checked>Móveis</label><div id="tela"></div><div id="vazio" hidden><p><b>Terreno vazio</b>Comece pela sala. Os outros cômodos encostam nela.</p><button type="button" class="pri" data-por="sala">Colocar a sala</button></div>
         <div id="tres" hidden>
           <div class="alto3"><div class="modo dentro" role="group" aria-label="Ponto de vista"><button type="button" id="porFora" aria-pressed="true">Por fora</button><button type="button" id="porDentro" aria-pressed="false">Andar por dentro</button></div><button type="button" id="telaCheia">Tela cheia</button></div>
           <div class="palco"><div id="cena"></div>
@@ -406,6 +407,7 @@ dialog::backdrop{background:#1d2b2880}
     <label>Nome do projeto (opcional)<input type="text" name="nome" maxlength="60" autocomplete="off"></label>
     <label>Cliente (opcional)<input type="text" name="cliente" maxlength="60" autocomplete="off"></label>
     <label>Endereço ou cidade (opcional)<input type="text" name="local" maxlength="60" autocomplete="off"></label>
+    <label class="marca-j"><input type="checkbox" name="moveis" checked>Mostrar os móveis na planta baixa</label>
     <label>Folha com a casa em 3D<select name="casa3d"><option value="quatro">Com telhado de quatro águas</option><option value="duas">Com telhado de duas águas</option><option value="platibanda">Com platibanda</option><option value="nao">Não incluir</option></select></label>
     <details id="marcaPdf">
       <summary>Sua marca no PDF</summary>
@@ -2492,14 +2494,25 @@ dialog::backdrop{background:#1d2b2880}
     return `<path d="M${a} L${b} A${l} ${l} 0 0 ${horario ? 1 : 0} ${c}" fill="none" stroke="${TINTA}" stroke-width="3.5"/>`;
   }
 
-  function rotulo(c, mini) {
+  // Móveis vistos de cima: linha fina, com o corpo quase branco para se soltar da cor do cômodo.
+  function movel(m) {
+    return raiz.Simbolos.naPlanta(m).map(q => q.p ? `<path d="M${q.p.map(p => p.map(n => +n.toFixed(1))).join('L')}${q.f ? 'Z' : ''}" fill="${q.c ? '#fffffb' : 'none'}"${q.c ? ' fill-opacity=".8"' : ''}/>` : `<circle cx="${+q.o[0].toFixed(1)}" cy="${+q.o[1].toFixed(1)}" r="${q.r}" fill="none"/>`).join('');
+  }
+
+  function rotulo(c, mini, moveis, g) {
     if (mini) return '';
     const e = M.aberto(c) ? 0 : T, w = c.w - e, h = c.h - e, deitar = h > w * 1.6 && w < 170, L = deitar ? h : w, A = deitar ? w : h;
-    const fs = Math.min(36, L * 0.92 / (Math.max(c.nome.length, 9) * 0.56), A / 1.5), linhas = [c.nome];
+    let fs = Math.min(36, L * 0.92 / (Math.max(c.nome.length, 9) * 0.56), A / 1.5), linhas = [c.nome];
     if (A > fs * 2.7) linhas.push(met(w) + ' × ' + met(h));
     if (A > fs * 4) linhas.push(M.areaInt(c).toFixed(1).replace('.', ',') + ' m²');
-    const cx = c.x + c.w / 2, cy = c.y + c.h / 2, passo = fs * 1.2, y0 = cy - passo * (linhas.length - 1) / 2 + fs * .35;
-    return `<g pointer-events="none" text-anchor="middle" font-size="${fs.toFixed(1)}" fill="${TINTA}"${deitar ? ` transform="rotate(-90 ${cx} ${cy})"` : ''}>` +
+    let cx = c.x + c.w / 2, cy = c.y + c.h / 2, contorno = '';
+    if (moveis && moveis.length) { // com móveis, o nome procura um lugar livre
+      const por = () => { const l = Math.max(...linhas.map((t, i) => t.length * fs * (i ? .47 : .58))), a = fs * 1.2 * linhas.length; return raiz.Simbolos.lugar(c, deitar ? a : l, deitar ? l : a, moveis, g); };
+      let q = por(); if (q.k < .8 || q.cobre) while (linhas.length > 1) { linhas.pop(); const r = por(); if (r.k > q.k || r.cobre < q.cobre) q = r; else if (linhas.length === 1) q = r; if (q === r && r.k >= .8 && !r.cobre) break; } // apertado: tira a área, depois a medida, e o nome fica maior
+      cx = q.x; cy = q.y; fs *= q.k; if (q.cobre) contorno = ` paint-order="stroke" stroke="${M.TIPOS[c.tipo].cor}" stroke-width="${(fs * .3).toFixed(1)}" stroke-linejoin="round"`;
+    }
+    const passo = fs * 1.2, y0 = cy - passo * (linhas.length - 1) / 2 + fs * .35;
+    return `<g pointer-events="none" text-anchor="middle" font-size="${fs.toFixed(1)}" fill="${TINTA}"${contorno}${deitar ? ` transform="rotate(-90 ${cx} ${cy})"` : ''}>` +
       linhas.map((t, i) => `<text x="${cx}" y="${(y0 + i * passo).toFixed(1)}"${i ? ` font-size="${(fs * .84).toFixed(1)}"` : ' font-weight="650"'}>${esc(t)}</text>`).join('') + '</g>';
   }
 
@@ -2521,7 +2534,7 @@ dialog::backdrop{background:#1d2b2880}
     return s.join('') + '</g>';
   }
 
-  /* op: {mini, sel: chave selecionada, escala: cm por pixel} */
+  /* op: {moveis: lista de Moveis.mobiliar deste andar, mini, sel: chave selecionada, escala: cm por pixel} */
   function desenhar(planta, analise, op = {}) {
     const { L, P } = planta.lote, g = analise.montada, mini = op.mini, mg = mini ? 15 : 95, s = [];
     const vb = [-mg, -mg, L + 2 * mg, P + 2 * mg];
@@ -2537,6 +2550,8 @@ dialog::backdrop{background:#1d2b2880}
     for (const c of g.fechados) s.push(ret(c.x, c.y, c.w, c.h, `fill="${M.TIPOS[c.tipo].cor}" data-c="${c.id}" class="com"`));
     s.push(`<g fill="none" stroke="${TINTA}" stroke-width="${T}" pointer-events="none">` + g.fechados.map(c => ret(c.x, c.y, c.w, c.h, '')).join('') + '</g>');
     for (const c of g.fechados) if (c.tipo === 'escada') s.push(escada(c, planta.andar, mini));
+
+    if (op.moveis && !mini) s.push('<g stroke="#66756f" stroke-width="2" stroke-linejoin="round" pointer-events="none">' + op.moveis.map(movel).join('') + '</g>');
 
     const vao = (p, cor, folga = 0) => p.eixo === 'v' ? ret(p.pos - T / 2 - 1, p.ini - folga, T + 2, p.larg + 2 * folga, cor) : ret(p.ini - folga, p.pos - T / 2 - 1, p.larg + 2 * folga, T + 2, cor);
     for (const p of g.passagens) {
@@ -2556,7 +2571,7 @@ dialog::backdrop{background:#1d2b2880}
       const p = g.entrada, c = p.ini + p.larg / 2, f = { S: [c, p.pos + 14, 0], N: [c, p.pos - 14, 180], O: [p.pos - 14, c, 90], L: [p.pos + 14, c, -90] }[p.lado];
       s.push(`<path d="M0,0l-16,26h32z" fill="#c2412d" transform="translate(${f[0]} ${f[1]}) rotate(${f[2]})" pointer-events="none"/>`);
     }
-    for (const c of planta.comodos) if (c.tipo !== 'escada') s.push(rotulo(c, mini));
+    for (const c of planta.comodos) if (c.tipo !== 'escada') s.push(rotulo(c, mini, op.moveis, g));
       else if (!mini) { const [p] = M.escada(c).linha, l = M.escada(c).linha, [e, f] = planta.andar ? [l[3], l[2]] : [p, l[1]], d = [0, 1].map(i => e[i] + (f[i] - e[i]) * .22); s.push(`<text x="${d[0]}" y="${d[1] - 12}" font-size="22" font-weight="650" text-anchor="middle" fill="${TINTA}" pointer-events="none">${planta.andar ? 'desce' : 'sobe'}</text>`); }
 
     if (op.destaque) { const c = planta.comodos.find(c => c.id === op.destaque); if (c) s.push(ret(c.x, c.y, c.w, c.h, 'fill="none" stroke="#0b6b57" stroke-width="26"')); }
@@ -2777,17 +2792,23 @@ dialog::backdrop{background:#1d2b2880}
     if (v) p.texto(x1 - 0.9, (y1 + y2) / 2, txt, { tam: s, al: 'c', girar: true }); else p.texto((x1 + x2) / 2, y1 - 0.9, txt, { tam: s, al: 'c' });
   }
 
-  function rotular(p, c, k, X, Y) {
+  function rotular(p, c, k, X, Y, moveis, g) {
     const e = M.aberto(c) ? 0 : M.PAREDE, w = (c.w - e) * k, h = (c.h - e) * k, deitar = h > w * 1.6 && w < 17, L = deitar ? h : w, A = deitar ? w : h;
-    const tam = Math.min(8.5, 8.5 * L * .92 / Math.max(largura(c.nome, 8.5, true), 12), A * PT / 1.5); if (tam < 3) return;
-    const mm = tam / PT, ls = [[c.nome, tam, true]];
+    let tam = Math.min(8.5, 8.5 * L * .92 / Math.max(largura(c.nome, 8.5, true), 12), A * PT / 1.5); if (tam < 3) return;
+    let mm = tam / PT; const ls = [[c.nome, tam, true]];
     if (A > mm * 2.7) ls.push([met(c.w - e) + ' × ' + met(c.h - e), tam * .85]);
     if (A > mm * 4) ls.push([m2(M.areaInt(c)), tam * .85]);
-    const cx = X(c.x + c.w / 2), cy = Y(c.y + c.h / 2), passo = mm * 1.25, d0 = -passo * (ls.length - 1) / 2 + mm * .35;
+    let cx = X(c.x + c.w / 2), cy = Y(c.y + c.h / 2);
+    if (moveis.length) { // com móveis, o nome procura um lugar livre; se cobrir algum, leva um fundo da cor do cômodo
+      const l = Math.max(...ls.map(q => largura(...q))), a = mm * 1.25 * ls.length, q = simbolos().lugar(c, (deitar ? a : l) / k, (deitar ? l : a) / k, moveis, g), s = Math.max(q.k, Math.min(1, 4.5 / tam));
+      cx = X(q.x); cy = Y(q.y); mm *= s; ls.forEach(q => { q[1] *= s; }); if (q.cobre) { const u = (deitar ? a : l) * s, v = (deitar ? l : a) * s; p.ret(cx - u / 2 - .4, cy - v / 2, u + .8, v, { fill: M.TIPOS[c.tipo].cor }); }
+    }
+    const passo = mm * 1.25, d0 = -passo * (ls.length - 1) / 2 + mm * .35;
     ls.forEach(([t, s, neg], i) => { const d = d0 + i * passo; deitar ? p.texto(cx + d, cy, t, { tam: s, neg, al: 'c', girar: true }) : p.texto(cx, cy + d, t, { tam: s, neg, al: 'c' }); });
   }
 
-  function desenharCasa(p, planta, g, k, X, Y) {
+  const simbolos = () => typeof module !== 'undefined' && module.exports ? require('./simbolos.js') : raiz.Simbolos, mobilia = () => typeof module !== 'undefined' && module.exports ? require('./moveis.js') : raiz.Moveis;
+  function desenharCasa(p, planta, g, k, X, Y, moveis = []) {
     const caixa = (c, e) => p.ret(X(c.x), Y(c.y), c.w * k, c.h * k, e), T = M.PAREDE;
     for (const c of g.abertos) caixa(c, { fill: M.TIPOS[c.tipo].cor, stroke: SUAVE, lw: .3, dash: [1.6, .9] });
     for (const c of g.fechados) caixa(c, { fill: M.TIPOS[c.tipo].cor });
@@ -2796,6 +2817,10 @@ dialog::backdrop{background:#1d2b2880}
       const e = M.escada(c), l = (planta.andar ? [...e.linha].reverse() : e.linha).map(q => [X(q[0]), Y(q[1])]), [a, b] = l.slice(-2), t = Math.atan2(b[1] - a[1], b[0] - a[0]), q = (d, f) => [b[0] + d * Math.cos(t) - f * Math.sin(t), b[1] + d * Math.sin(t) + f * Math.cos(t)];
       for (const d of e.degraus) p.ret(X(d.x0), Y(d.y0), (d.x1 - d.x0) * k, (d.y1 - d.y0) * k, { stroke: SUAVE, lw: .13, dash: !planta.andar && d.n > 9 ? [.8, .6] : undefined });
       p.poli(l, { stroke: TINTA, lw: .2 }); p.poli([b, q(-1.8, .8), q(-1.8, -.8)], { fill: TINTA }, true); const n = [1, 0].map((_, i) => l[0][i] + (l[1][i] - l[0][i]) * .22); p.texto(n[0], n[1] - .8, planta.andar ? 'desce' : 'sobe', { tam: 5.5, neg: true, al: 'c' });
+    }
+    for (const m of moveis) for (const q of simbolos().naPlanta(m)) {
+      const e = { stroke: '#66756f', lw: .1, fill: q.c ? '#fcfcf8' : undefined };
+      if (q.p) p.poli(q.p.map(([x, y]) => [X(x), Y(y)]), e, q.f); else p.poli(Array.from({ length: 16 }, (_, i) => [X(q.o[0] + q.r * Math.cos(i * Math.PI / 8)), Y(q.o[1] + q.r * Math.sin(i * Math.PI / 8))]), e, true);
     }
     const vao = (o, e) => o.eixo === 'v' ? p.ret(X(o.pos - T / 2 - .5), Y(o.ini), (T + 1) * k, o.larg * k, e) : p.ret(X(o.ini), Y(o.pos - T / 2 - .5), o.larg * k, (T + 1) * k, e);
     for (const o of g.passagens) {
@@ -2817,7 +2842,7 @@ dialog::backdrop{background:#1d2b2880}
       const o = g.entrada, m = o.ini + o.larg / 2, [x, y] = o.eixo === 'v' ? [X(o.pos), Y(m)] : [X(m), Y(o.pos)], [dx, dy] = { S: [0, 1], N: [0, -1], O: [-1, 0], L: [1, 0] }[o.lado];
       p.poli([[x + dx * 1.4, y + dy * 1.4], [x + dx * 4 - dy * 1.5, y + dy * 4 - dx * 1.5], [x + dx * 4 + dy * 1.5, y + dy * 4 + dx * 1.5]], { fill: VERM }, true);
     }
-    for (const c of planta.comodos) if (c.tipo !== 'escada') rotular(p, c, k, X, Y);
+    for (const c of planta.comodos) if (c.tipo !== 'escada') rotular(p, c, k, X, Y, moveis, g);
   }
 
   function tabela(p, x, y, w, cols, linhas, rh = 6.2) {
@@ -2845,7 +2870,7 @@ dialog::backdrop{background:#1d2b2880}
   /* ---------- páginas ---------- */
   // casa3d: { telhado: nome do tipo, vistas: [{ nome, url }] }, com imagens JPEG na proporção de FOTO. Sem ela, o PDF sai sem a folha.
   const FOTO = { w: 186, h: 114 };
-  function gerarPDF(planta, { porM2 = 2010, uf = '', nome = '', local = '', cliente = '', marca = {}, casa3d = null, data = new Date() } = {}) {
+  function gerarPDF(planta, { porM2 = 2010, uf = '', nome = '', local = '', cliente = '', marca = {}, casa3d = null, moveis = true, data = new Date() } = {}) {
     const vs = M.pisos(planta), a = M.analisar(planta), gs = a.pisos.map(q => q.montada), g = gs[0], c = M.custo(a, porM2), p = new Papel(), NOME = ['Térreo', 'Primeiro andar'];
     if (!g.fechados.length) throw new Error('A planta não tem cômodos.');
     nome = nome.trim() || planta.titulo || 'Planta da casa'; local = local.trim(); cliente = cliente.trim();
@@ -2873,7 +2898,7 @@ dialog::backdrop{background:#1d2b2880}
       const topo = 43, areaW = W - 30, areaH = 265 - topo, esc = escalaPara(w, alt, areaW, areaH), k = 10 / esc;
       abrir((planta.dois ? 'Planta baixa: ' + NOME[i].toLowerCase() : 'Planta baixa') + (local ? ' · ' + local : ''), 'Escala 1:' + esc);
       const ox = LARG / 2 - w * k / 2, oy = topo + (areaH - alt * k) * .35, X = x => ox + (x - b.x0 + MEIA) * k, Y = y => oy + (y - b.y0 + MEIA) * k;
-      desenharCasa(p, planta, g, k, X, Y);
+      desenharCasa(p, planta, g, k, X, Y, moveis ? mobilia().mobiliar(planta, g).moveis : []);
       // Cotas parciais no eixo das paredes; a de fora é o total entre faces externas.
       const fora = { N: Y(b.y0) - 5, S: Y(b.y1) + 8, O: X(b.x0) - 5, L: X(b.x1) + 8 };
       for (const l of ['N', 'S', 'O', 'L']) {
@@ -2882,7 +2907,7 @@ dialog::backdrop{background:#1d2b2880}
       }
       cota(p, X(h.x0 - MEIA), fora.N - 6, X(h.x1 + MEIA), fora.N - 6, met(h.x1 - h.x0 + 2 * MEIA), 8);
       cota(p, fora.O - 6, Y(h.y0 - MEIA), fora.O - 6, Y(h.y1 + MEIA), met(h.y1 - h.y0 + 2 * MEIA), 8);
-      p.texto(MG, 282, 'Medidas em metros. Dentro dos cômodos: medida livre entre paredes. Cotas parciais: eixo das paredes de 15 cm. Total: face externa.', { tam: 7.5, cor: SUAVE });
+      p.texto(MG, 282, 'Medidas em metros. Dentro dos cômodos: medida livre entre paredes. Cotas parciais: eixo das paredes de 15 cm. Total: face externa.' + (moveis ? ' Móveis: sugestão.' : ''), { tam: 7.5, cor: SUAVE });
     });
 
     // A casa em 3D: uma imagem em cima da outra, com o nome embaixo
@@ -2966,12 +2991,13 @@ dialog::backdrop{background:#1d2b2880}
   'use strict';
   const no = typeof module !== 'undefined' && module.exports;
   const M = no ? require('./motor.js') : raiz.Motor, { largura, cortes, latin } = no ? require('./pdf.js') : raiz.PlantaPDF;
+  const V = no ? require('./moveis.js') : null, S2 = no ? require('./simbolos.js') : null, mobilia = () => V || raiz.Moveis, simbolos = () => S2 || raiz.Simbolos;
   const MEIA = M.PAREDE / 2, CASA_ALTA = 0.716; // altura da maiúscula em relação ao corpo da letra
   // ARQ-AMBIENTE sai desligada e sem impressão: é o contorno interno de cada cômodo, para medir área.
   // nome: [cor do AutoCAD, tipo de linha, espessura em centésimos de mm]
   const CAMADAS = {
     'ARQ-PAREDE': [7, 'CONTINUOUS', 50], 'ARQ-PORTA': [3, 'CONTINUOUS', 18], 'ARQ-JANELA': [4, 'CONTINUOUS', 18], 'ARQ-COBERTURA': [8, 'TRACEJADA', 18],
-    'ARQ-ESCADA': [8, 'CONTINUOUS', 13], 'ARQ-EXTERNO': [3, 'TRACEJADA', 13], 'ARQ-AMBIENTE': [9, 'CONTINUOUS', 0], 'ARQ-TEXTO': [2, 'CONTINUOUS', 18], 'ARQ-COTA': [1, 'CONTINUOUS', 13], 'ARQ-TERRENO': [6, 'TRACEJADA', 30]
+    'ARQ-ESCADA': [8, 'CONTINUOUS', 13], 'ARQ-EXTERNO': [3, 'TRACEJADA', 13], 'ARQ-MOBILIARIO': [8, 'CONTINUOUS', 9], 'ARQ-AMBIENTE': [9, 'CONTINUOUS', 0], 'ARQ-TEXTO': [2, 'CONTINUOUS', 18], 'ARQ-COTA': [1, 'CONTINUOUS', 13], 'ARQ-TERRENO': [6, 'TRACEJADA', 30]
   };
   const num = v => { const n = Math.round(v * 1e6) / 1e6; if (!Number.isFinite(n)) throw new Error('medida inválida'); return String(n === 0 ? 0 : n); };
   const met = v => (Math.round(v * 100 + 1e-6) / 100).toFixed(2).replace('.', ',');
@@ -3022,14 +3048,15 @@ dialog::backdrop{background:#1d2b2880}
     let h = 0x100; const novo = () => (h++).toString(16).toUpperCase();
     let dx = 0; // o primeiro andar sai à direita do térreo, no mesmo terreno repetido
     const U = v => v / 100, X = x => (x + dx) / 100, Y = y => (P - y) / 100; // no CAD o y cresce para cima; a rua fica embaixo
-    const blocos = new Map(), MS = novo(), PS = novo(), ESTILO = novo(), PLOT = novo();
+    const blocos = new Map(), formas = new Map(), MS = novo(), PS = novo(), ESTILO = novo(), PLOT = novo();
     // Cada lista de entidades guarda pares código/valor.
     const lista = (dono) => {
       const o = [], ent = (tipo, cam, sub, ...r) => o.push(0, tipo, 5, novo(), 330, dono, 100, 'AcDbEntity', 8, cam, 100, sub, ...r);
       return {
         o, ent,
         linha: (c, x1, y1, x2, y2) => ent('LINE', c, 'AcDbLine', 10, num(x1), 20, num(y1), 30, 0, 11, num(x2), 21, num(y2), 31, 0),
-        poli: (c, ps) => ent('LWPOLYLINE', c, 'AcDbPolyline', 90, ps.length, 70, 1, ...ps.flatMap(p => [10, num(p[0]), 20, num(p[1])])),
+        circulo: (c, x, y, r) => ent('CIRCLE', c, 'AcDbCircle', 10, num(x), 20, num(y), 30, 0, 40, num(r)),
+        poli: (c, ps, aberta) => ent('LWPOLYLINE', c, 'AcDbPolyline', 90, ps.length, 70, aberta ? 0 : 1, ...ps.flatMap(p => [10, num(p[0]), 20, num(p[1])])),
         texto: (c, x, y, alt, t, giro = 0) => ent('TEXT', c, 'AcDbText', 10, num(x), 20, num(y), 30, 0, 40, num(alt), 1, texto(t), 50, giro, 7, 'Standard', 72, 1, 11, num(x), 21, num(y), 31, 0, 100, 'AcDbText', 73, 2),
         por: (c, b, x, y, giro, sy = 1) => ent('INSERT', c, 'AcDbBlockReference', 2, b, 10, num(x), 20, num(y), 30, 0, 41, 1, 42, sy, 43, 1, 50, giro)
       };
@@ -3072,12 +3099,25 @@ dialog::backdrop{background:#1d2b2880}
       D.por('ARQ-JANELA', n, X(v ? j.pos : j.ini), Y(v ? j.ini + j.larg : j.pos), v ? 90 : 0);
     }
 
+    // Móveis: um bloco por peça, com a origem no canto encostado na parede. Peças iguais usam o mesmo bloco.
+    const moveis = mobilia().mobiliar(planta, g).moveis;
+    for (const m of moveis) {
+      const s = simbolos().simbolo(m); if (!s) continue;
+      const raizN = 'MOVEL_' + m.nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '_') + '_' + Math.round(m.tipo === 'cama' ? m.base.v.corpos[0][1] - m.base.v.corpos[0][0] : m.base.v.l), forma = JSON.stringify(s); let n = raizN;
+      for (let i = 2; formas.has(n) && formas.get(n) !== forma; i++) n = raizN + '_' + i; // mesma largura, desenho diferente
+      formas.set(n, forma);
+      bloco(n, b => { for (const q of s) if (q.p) b.poli('0', q.p.map(p => p.map(U)), !q.f); else b.circulo('0', U(q.o[0]), U(q.o[1]), U(q.r)); });
+      const { R, lado, u, afast: a } = m.base, [x, y, giro, sy] = { N: [R.x0 + u, R.y0 + a, 0, -1], S: [R.x0 + u, R.y1 - a, 0, 1], O: [R.x0 + a, R.y0 + u, 270, 1], L: [R.x1 - a, R.y0 + u, 270, -1] }[lado];
+      D.por('ARQ-MOBILIARIO', n, X(x), Y(y), giro, sy);
+    }
+
     for (const c of planta.comodos) if (c.tipo !== 'escada') {
       const e = M.aberto(c) ? 0 : M.PAREDE, w = U(c.w - e), a = U(c.h - e), deitar = a > w * 1.6 && w < 1.7, C = deitar ? a : w, A = deitar ? w : a;
       const compr = t => largura(t, 72 / 25.4) / CASA_ALTA, tam = Math.max(.04, Math.min(.15, C * .92 / Math.max(compr(c.nome), 6), A / 2));
       const ls = [[c.nome, tam]]; if (A > tam * 4) ls.push([met(w) + ' x ' + met(a), tam * .8]); if (A > tam * 6) ls.push([M.areaInt(c).toFixed(2).replace('.', ',') + ' m²', tam * .8]);
-      const cx = X(c.x + c.w / 2), cy = Y(c.y + c.h / 2), passo = tam * 1.7;
-      ls.forEach(([t, s], i) => { const d = (i - (ls.length - 1) / 2) * passo; D.texto('ARQ-TEXTO', deitar ? cx + d : cx, deitar ? cy : cy - d, s, t, deitar ? 90 : 0); });
+      const larg = Math.max(...ls.map(([t, s]) => compr(t) * s)) * 100, alt = tam * 170 * ls.length, q = simbolos().lugar(c, deitar ? alt : larg, deitar ? larg : alt, moveis, g);
+      const cx = X(q.x), cy = Y(q.y), passo = tam * 1.7 * q.k;
+      ls.forEach(([t, s0], i) => { const s = s0 * q.k; const d = (i - (ls.length - 1) / 2) * passo; D.texto('ARQ-TEXTO', deitar ? cx + d : cx, deitar ? cy : cy - d, s, t, deitar ? 90 : 0); });
     }
 
     // Cota de a até b: base é onde está o que se mede, linha é onde a cota aparece (já em metros, y para cima).
@@ -3182,7 +3222,7 @@ dialog::backdrop{background:#1d2b2880}
     const f = 32, p = 80, P = p + 2 * f, cx = [[0, l, f, f + p, 72, 76, C.madeira]];
     for (const u of [5, l - 11]) for (const v of [f + 5, f + p - 11]) cx.push([u, u + 6, v, v + 6, 0, 72, C.escura]);
     for (let i = 0; i < porLado; i++) { const m = l * (i + .5) / porLado; for (const [v0, e0] of [[4, 0], [P - 46, P - 4]]) cx.push([m - 21, m + 21, v0, v0 + 42, 42, 46, C.tecido], [m - 21, m + 21, e0, e0 + 4, 46, 90, C.tecido], [m - 18, m + 18, v0 + 4, v0 + 38, 0, 42, C.escura]); }
-    return { tipo: 'mesa', l, p: P, caixas: cx, corpos: [[0, l, 0, P]], livres: [], solta: true };
+    return { tipo: 'mesa', l, p: P, caixas: cx, corpos: [[0, l, 0, P]], livres: [], solta: true, n: porLado };
   }
   function pia(l) { // bancada, cuba e fogão na ponta
     const b = l - 60, m = b / 2; return peca('bancada', l, 61, [[0, b, 0, 58, 10, 86, C.branco], [0, b, 5, 52, 0, 10, C.preto], [0, b, 0, 60, 86, 90, C.pedra], [m - 25, m + 25, 12, 48, 90, 90.6, C.metal], [m - 2, m + 2, 4, 8, 90, 104, C.metal], [m - 2, m + 2, 8, 24, 101, 104, C.metal],
@@ -3356,7 +3396,7 @@ dialog::backdrop{background:#1d2b2880}
       for (const x0 of [m - w / 2, c.x + 14 + (c.w / n) * i, c.x + (c.w / n) * (i + 1) - w - 14]) {
         const r = { x0, x1: x0 + w, y0: y1 - comp, y1 }; if ((z && bate(r, z)) || zonas.some(q => bate(r, q))) continue;
         const b = (a, d, f, h, z0, z1, cor) => ({ tipo: 'movel', x0: x0 + a, x1: x0 + d, y0: r.y0 + f, y1: r.y0 + h, z0, z1, cor, topo: cor }), L = comp;
-        sai.push({ comodo: c.id, tipo: 'carro', nome: 'carro', corpos: [r], livres: [], caixas: [b(0, w, 0, L, 28, 82, C.carro), b(12, w - 12, L * .22, L * .74, 82, 138, C.preto), b(16, w - 16, L * .27, L * .69, 138, 142, C.carro), ...[.1, .72].flatMap(f => [b(2, 22, L * f, L * f + 62, 1, 62, C.preto), b(w - 22, w - 2, L * f, L * f + 62, 1, 62, C.preto)])] });
+        sai.push({ comodo: c.id, tipo: 'carro', nome: 'carro', corpos: [r], livres: [], base: { v: { l: w, p: comp }, R: r, lado: 'N', u: 0, afast: 0 }, caixas: [b(0, w, 0, L, 28, 82, C.carro), b(12, w - 12, L * .22, L * .74, 82, 138, C.preto), b(16, w - 16, L * .27, L * .69, 138, 142, C.carro), ...[.1, .72].flatMap(f => [b(2, 22, L * f, L * f + 62, 1, 62, C.preto), b(w - 22, w - 2, L * f, L * f + 62, 1, 62, C.preto)])] });
         break;
       }
     }
@@ -3372,7 +3412,7 @@ dialog::backdrop{background:#1d2b2880}
       if (k.W < 60 || k.H < 60) continue;
       const postos = mobiliarComodo(k, itens);
       for (const it of itens) if (!it.opcional && !postos.some(q => q.nome === it.nome)) faltam.push({ comodo: c.id, nome: it.nome });
-      for (const q of postos) moveis.push({ comodo: c.id, tipo: q.tipo, nome: q.nome, corpos: q.corpos, livres: q.livres, caixas: emCaixas(k, q) });
+      for (const q of postos) moveis.push({ comodo: c.id, tipo: q.tipo, nome: q.nome, corpos: q.corpos, livres: q.livres, caixas: emCaixas(k, q), base: { v: q.v, R: k.R, lado: q.lado, u: q.u, afast: q.afast } });
       const s = postos.find(q => q.tipo === 'sofá'); // tapete na frente do sofá: só desenho
       if (s) { const fundo = s.lado === 'N' || s.lado === 'S' ? k.H : k.W, r = ret(k.R, s.lado, s.u + 10, s.u + s.v.l - 10, 95, Math.min(fundo - 45, 230)); if (r.x1 - r.x0 > 50 && r.y1 - r.y0 > 50 && !postos.some(q => q.corpos.some(o => bate(o, r)))) moveis.push({ comodo: c.id, tipo: 'tapete', nome: 'tapete', corpos: [], livres: [], caixas: [{ tipo: 'movel', ...r, z0: 3, z1: 4, cor: C.tapete, topo: C.tapete }] }); }
     }
@@ -3382,6 +3422,113 @@ dialog::backdrop{background:#1d2b2880}
 
   const api = { mobiliar, contexto, passa, bate, dentro, miolo, CORPO };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.Moveis = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* Móveis vistos de cima, para a planta na tela, no PDF e no DXF. Tudo em cm.
+ * Cada símbolo é uma lista de traços na posição da peça: u corre ao longo da parede e v se afasta dela.
+ * Traço: { p: pontos, f: fechado, c: preenchido } ou { o: [u, v], r: raio }. */
+(function (raiz) {
+  'use strict';
+  const M = typeof module !== 'undefined' && module.exports ? require('./motor.js') : raiz.Motor;
+
+  const ret = (a, b, c, d, cheio) => ({ p: [[a, c], [b, c], [b, d], [a, d]], f: true, c: !!cheio });
+  const lin = (...p) => ({ p, f: false });
+  const circ = (u, v, r) => ({ o: [u, v], r });
+  const oval = (u, v, ru, rv, cheio) => ({ p: Array.from({ length: 24 }, (_, i) => [u + ru * Math.cos(i * Math.PI / 12), v + rv * Math.sin(i * Math.PI / 12)]), f: true, c: !!cheio });
+  // Retângulo de cantos redondos, com raio r (ou um raio para o começo e outro para o fim de v).
+  function red(a, b, c, d, r, r2 = r, cheio = false) {
+    const p = [], canto = (x, y, q, g) => { for (let i = 0; i <= 4; i++) { const t = (g + i * 22.5) * Math.PI / 180; p.push([x + q * Math.cos(t), y + q * Math.sin(t)]); } };
+    canto(a + r, c + r, r, 180); canto(b - r, c + r, r, 270); canto(b - r2, d - r2, r2, 0); canto(a + r2, d - r2, r2, 90);
+    return { p, f: true, c: cheio };
+  }
+  const cadeira = (m, v0, v1, costas) => [red(m - 20, m + 20, v0, v1, 6, 6, true), costas === 'antes' ? lin([m - 18, v0 + 6], [m + 18, v0 + 6]) : lin([m - 18, v1 - 6], [m + 18, v1 - 6])];
+  const cuba = (u, v, ru, rv) => [red(u - ru, u + ru, v - rv, v + rv, 6), circ(u, v, 2.5)];
+
+  const DESENHO = {
+    cama(v) {
+      const [[a, b, , fim], ...criados] = v.corpos, w = b - a, n = v.casal ? 2 : 1, t = Math.min(62, (w - 16) / n), s = [ret(a, b, 0, fim, true), lin([a, 5], [b, 5])];
+      for (let i = 0; i < n; i++) { const m = a + w * (i + .5) / n; s.push(red(m - t / 2, m + t / 2, 12, 48, 7)); }
+      s.push(lin([a, 62], [b, 62]), lin([a, 82], [a + Math.min(45, w * .4), 62]));
+      for (const [c, d, e, f] of criados) s.push(ret(c, d, e, f, true), circ((c + d) / 2, (e + f) / 2, 11));
+      return s;
+    },
+    'guarda-roupa'({ l }) {
+      const s = [ret(0, l, 0, 58, true), lin([3, 29], [l - 3, 29])];
+      for (let u = 12; u < l - 6; u += 15) s.push(lin([u - 3, 10], [u + 3, 48]));
+      return s;
+    },
+    'cômoda': ({ l }) => [ret(0, l, 0, 42, true), lin([0, 37], [l, 37]), lin([l / 2, 37], [l / 2, 42])],
+    'sofá'({ l }) {
+      const n = Math.max(2, Math.round((l - 32) / 70)), w = (l - 32) / n, s = [red(0, l, 0, 88, 8, 8, true), lin([16, 88], [16, 22], [l - 16, 22], [l - 16, 88])];
+      for (let i = 1; i < n; i++) s.push(lin([16 + w * i, 22], [16 + w * i, 88])); return s;
+    },
+    rack({ l }) { const t = Math.min(l - 10, 125), a = (l - t) / 2; return [ret(0, l, 0, 38, true), ret(a, l - a, 3, 9)]; },
+    mesa({ l, p, n }) {
+      const s = []; for (let i = 0; i < n; i++) { const m = l * (i + .5) / n; s.push(...cadeira(m, 4, 44, 'antes'), ...cadeira(m, p - 44, p - 4)); }
+      return [...s, red(0, l, 32, p - 32, 4, 4, true)];
+    },
+    bancada({ l }) {
+      const b = l - 60, s = [ret(0, b, 0, 60, true), ...cuba(b / 2, 30, 25, 18), circ(b / 2, 6, 2.5), ret(b, l, 0, 60, true), lin([b, 54], [l, 54])];
+      for (const u of [17, 43]) for (const v of [15, 39]) s.push(circ(b + u, v, 8)); return s;
+    },
+    geladeira: ({ l }) => [ret(2, l - 2, 3, 68, true), lin([2, 61], [l - 2, 61]), lin([2, 3], [l - 2, 61])],
+    vaso: ({ l }) => [red(l / 2 - 19, l / 2 + 19, 2, 20, 3, 3, true), oval(l / 2, 42, 18, 22, true), oval(l / 2, 43, 12, 16)],
+    'lavatório': ({ l, p }) => [red(0, l, 0, p, 2, 5, true), oval(l / 2, p / 2 + 3, Math.min(17, l / 2 - 5), p / 2 - 7), circ(l / 2, 5, 2)],
+    box(v) {
+      const { l, p } = v, lado = v.caixas.at(-1)[0] === 0 ? 2.5 : l - 2.5; // vidro na frente e no lado de dentro
+      return [ret(0, l, 0, p, true), lin([0, 0], [l, p]), lin([l, 0], [0, p]), lin([0, p - 2.5], [l, p - 2.5]), lin([lado, 0], [lado, p]), circ(l / 2, p / 2, 5)];
+    },
+    'máquina de lavar': () => [ret(1, 61, 3, 63, true), circ(31, 35, 21), lin([1, 12], [61, 12])],
+    tanque: () => [ret(0, 52, 0, 50, true), ...cuba(26, 27, 20, 17)],
+    escrivaninha: ({ l }) => [...cadeira(l / 2, 52, 98), ret(0, l, 0, 60, true), ret(l / 2 - 17, l / 2 + 17, 16, 40), lin([l / 2 - 17, 20], [l / 2 + 17, 20])],
+    estante: ({ l }) => [ret(0, l, 0, 32, true), lin([0, 0], [l, 32]), lin([l, 0], [0, 32])],
+    churrasqueira({ l }) {
+      const s = [ret(0, 80, 0, 58, true), ret(12, 68, 12, 58)]; for (let u = 20; u < 68; u += 8) s.push(lin([u, 14], [u, 56]));
+      if (l > 100) s.push(ret(80, l, 0, 58, true), ...cuba(l - 40, 29, 20, 17)); return s;
+    },
+    carro({ l, p }) { // a frente fica para o lado da casa
+      const r = [red(0, l, 0, p, 34, 22, true)];
+      r.push({ p: [[14, p * .32], [l / 2, p * .27], [l - 14, p * .32], [l - 24, p * .44], [24, p * .44]], f: true }, { p: [[24, p * .74], [l - 24, p * .74], [l - 16, p * .84], [16, p * .84]], f: true });
+      r.push(lin([14, p * .36], [22, p * .46], [22, p * .73], [14, p * .82]), lin([l - 14, p * .36], [l - 22, p * .46], [l - 22, p * .73], [l - 14, p * .82]), lin([22, 8], [30, p * .27]), lin([l - 22, 8], [l - 30, p * .27]));
+      return r;
+    }
+  };
+
+  // Símbolo de um móvel nas medidas dele; nulo para o que não se desenha em planta (tapete).
+  const simbolo = m => m.base && DESENHO[m.tipo] ? DESENHO[m.tipo](m.base.v) : null;
+  // Do lugar na parede para a planta.
+  function mundo({ R, lado, u, afast }, [a, b]) {
+    const s = u + a, t = afast + b;
+    return lado === 'N' ? [R.x0 + s, R.y0 + t] : lado === 'S' ? [R.x0 + s, R.y1 - t] : lado === 'O' ? [R.x0 + t, R.y0 + s] : [R.x1 - t, R.y0 + s];
+  }
+  const naPlanta = m => (simbolo(m) || []).map(t => t.p ? { ...t, p: t.p.map(q => mundo(m.base, q)) } : { ...t, o: mundo(m.base, t.o) });
+
+  // Área que a porta varre dentro do cômodo.
+  const giros = (c, g) => g.passagens.filter(p => p.modo === 'porta' && p.para === c.id).map(p => {
+    const v = p.eixo === 'v', dir = (v ? c.x : c.y) >= p.pos ? 1 : -1, a = Math.min(p.pos, p.pos + dir * p.larg), b = a + p.larg;
+    return v ? { x0: a, x1: b, y0: p.ini, y1: p.ini + p.larg } : { x0: p.ini, x1: p.ini + p.larg, y0: a, y1: b };
+  });
+  /* Lugar do nome do cômodo sem cobrir móvel nem porta. l e a: tamanho do texto inteiro.
+   * Tenta no tamanho cheio e depois menor; se nada ficar livre, vale o ponto que cobre menos. k: quanto encolher. */
+  function lugar(c, l, a, moveis, g) {
+    const e = M.aberto(c) ? 4 : M.PAREDE / 2 + 4, R = { x0: c.x + e, x1: c.x + c.w - e, y0: c.y + e, y1: c.y + c.h - e }, mx = c.x + c.w / 2, my = c.y + c.h / 2;
+    const ob = [...moveis.filter(m => m.comodo === c.id).flatMap(m => m.corpos), ...giros(c, g)]; let melhor = { x: mx, y: my, k: 1, n: Infinity };
+    if (!ob.length) return { ...melhor, n: 0 };
+    for (const k of [1, .85, .72, .6]) {
+      const w = l * k + 6, h = a * k + 6, fx = Math.max(0, R.x1 - R.x0 - w), fy = Math.max(0, R.y1 - R.y0 - h), nx = Math.ceil(fx / 10), ny = Math.ceil(fy / 10);
+      for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) {
+        const x = nx ? R.x0 + w / 2 + fx * i / nx : mx, y = ny ? R.y0 + h / 2 + fy * j / ny : my; let cobre = 0;
+        for (const o of ob) cobre += Math.max(0, Math.min(x + w / 2, o.x1) - Math.max(x - w / 2, o.x0)) * Math.max(0, Math.min(y + h / 2, o.y1) - Math.max(y - h / 2, o.y0));
+        const n = cobre / (w * h) * 1e4 + (cobre ? 500 * (1 - k) : 0) + Math.hypot(x - mx, y - my) * .01; if (n < melhor.n) melhor = { x, y, k, n, cobre };
+      }
+      if (!melhor.cobre) break;
+    }
+    return melhor;
+  }
+
+  const api = { simbolo, naPlanta, lugar, TIPOS: Object.keys(DESENHO) };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.Simbolos = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>
@@ -4682,6 +4829,12 @@ precision mediump float; void main(){}`;
   }
   $('#andares').onclick = e => { const b = e.target.closest('[data-nivel]'); if (b) trocarAndar(+b.dataset.nivel, true); };
 
+  // Móveis de cada andar, guardados por planta: calcular leva algumas dezenas de milésimos.
+  const mobilias = new WeakMap();
+  function mobilia(p, n, montada) { let l = mobilias.get(p); if (!l) mobilias.set(p, l = []); return l[n] = l[n] || window.Moveis.mobiliar(M.piso(p, n), montada); }
+  const verMobilia = on => { $('#moveisPlanta').checked = $('#verMoveis').checked = on; pintarTela(); };
+  $('#moveisPlanta').onchange = e => verMobilia(e.target.checked);
+
   function pintarTela() {
     if (!planta.cima) nivel = 0; analise = M.analisar(planta);
     $('#andares').hidden = !planta.cima; for (const b of $('#andares').children) b.setAttribute('aria-pressed', +b.dataset.nivel === nivel);
@@ -4689,7 +4842,7 @@ precision mediump float; void main(){}`;
     const t = $('#tela'), w = t.clientWidth || 600, alt = innerHeight * .78, L = planta.lote.L + 190, P = planta.lote.P + 190;
     $('#vazio').hidden = em3d || !!planta.comodos.length;
     if (em3d) previa = pondo = null;
-    if (!em3d) { const v = previa ? M.piso(previa.planta, nivel) : aqui(); t.innerHTML = D.desenhar(v, previa ? M.analisar(previa.planta).pisos[nivel] : analise.pisos[nivel], { sel: previa || pondo ? null : sel, escala: Math.max(L / w, P / alt) }); if (pondo) pintarParedes(); }
+    if (!em3d) { const v = previa ? M.piso(previa.planta, nivel) : aqui(); t.innerHTML = D.desenhar(v, previa ? M.analisar(previa.planta).pisos[nivel] : analise.pisos[nivel], { moveis: !$('#moveisPlanta').checked || arrasto || pondo ? null : previa ? mobilia(previa.planta, nivel, M.analisar(previa.planta).pisos[nivel].montada).moveis : mobilia(planta, nivel, analise.pisos[nivel].montada).moveis, sel: previa || pondo ? null : sel, escala: Math.max(L / w, P / alt) }); if (pondo) pintarParedes(); }
     pintarFaixa();
     const c = M.custo(analise, porM2);
     $('#resumo').innerHTML = `<div><span>Área construída</span><b>${m2(analise.fechada)}</b></div><div><span>Custo estimado</span><b>${mil(c.min)} a ${mil(c.max)}</b><small id="difTotal" class="dif" hidden></small></div>`;
@@ -4953,7 +5106,7 @@ precision mediump float; void main(){}`;
     $('#telhado').value = planta.telhado || '';
     const nova = base3d !== opcaoAtual; if (nova) { vista.cam = null; base3d = opcaoAtual; }
     if (nova && vista.eu) { vista.eu = null; }
-    const gs = analise.pisos.map(p => p.montada), mobs = $('#verMoveis').checked ? M.pisos(planta).map((v, i) => window.Moveis.mobiliar(v, gs[i])) : [], faltam = mobs.flatMap((m, i) => m.faltam.map(f => `${f.nome} (${gs[i].porId[f.comodo].nome})`));
+    const gs = analise.pisos.map(p => p.montada), mobs = $('#verMoveis').checked ? gs.map((g, i) => mobilia(planta, i, g)) : [], faltam = mobs.flatMap((m, i) => m.faltam.map(f => `${f.nome} (${gs[i].porId[f.comodo].nome})`));
     vista.mostrar(planta, gs, { andar: nivel, cortada: $('#cortar').checked, moveis: mobs.map(m => m.moveis), telhado: $('#telhado').value });
     $('#semLugar').hidden = !faltam.length;
     $('#semLugar').textContent = 'Não coube com folga para passar: ' + faltam.join(', ') + '.';
@@ -4999,7 +5152,7 @@ precision mediump float; void main(){}`;
   $('#porDentro').onclick = () => { if (!vista || vista.eu) return; if (!vista.entrar()) return avisar('Adicione um cômodo fechado para andar por dentro.'); pintarTela(); vista.tela.focus({ preventScroll: true }); };
   $('#porFora').onclick = () => { if (!vista || !vista.eu) return; vista.sair(); pintarTela(); };
   $('#irPara').onchange = e => { if (!vista || !vista.eu) return; const [n, id] = e.target.value.split('|'); if (+n !== nivel) trocarAndar(+n, true); vista.irPara(id); };
-  $('#verMoveis').onchange = () => pintarTela();
+  $('#verMoveis').onchange = e => verMobilia(e.target.checked);
   const manche = $('#manche'); let mancheDedo = null;
   const mancheMover = e => {
     const r = manche.getBoundingClientRect(), R = r.width / 2, x = (e.clientX - r.left - R) / (R * .62), y = (e.clientY - r.top - R) / (R * .62), n = Math.max(1, Math.hypot(x, y)), [a, b] = [x / n, y / n];
@@ -5011,7 +5164,7 @@ precision mediump float; void main(){}`;
   manche.onpointermove = e => { if (e.pointerId === mancheDedo) mancheMover(e); };
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) manche.addEventListener(n, e => { if (e.pointerId === mancheDedo) mancheSoltar(); });
   function modo(tres) {
-    em3d = tres; if (!tres) { $('#semLugar').hidden = true; if (vista) { vista.mando = [0, 0]; vista.teclas.clear(); } } $('#tela').hidden = tres; $('#tres').hidden = !tres;
+    em3d = tres; if (!tres) { $('#semLugar').hidden = true; if (vista) { vista.mando = [0, 0]; vista.teclas.clear(); } } $('#tela').hidden = $('#movel2d').hidden = tres; $('#tres').hidden = !tres;
     $('#modo2').setAttribute('aria-pressed', !tres); $('#modo3').setAttribute('aria-pressed', tres);
     $('#dica').textContent = tres ? DICA3D : 'Toque em um cômodo para puxar as paredes. Toque em uma porta ou janela para mudá-la.';
   }
@@ -5072,6 +5225,7 @@ precision mediump float; void main(){}`;
   $('#abrirPdf').onclick = () => {
     if (!planta.comodos.some(c => !M.aberto(c))) return avisar('Adicione um cômodo antes de baixar o PDF.');
     for (const k of ['nome', 'local', 'cliente']) fPdf[k].value = dadosPdf[k];
+    fPdf.moveis.checked = $('#moveisPlanta').checked;
     fPdf.casa3d.value = sem3d ? 'nao' : planta.telhado || 'quatro';
     fPdf.autor.value = marca.nome; fPdf.contato.value = marca.contato; logoNova = marca.logo; $('#notaLogo').textContent = ''; pintarLogo(); $('#marcaPdf').open = !(marca.nome || marca.contato || marca.logo); $('#dlgPdf').showModal();
   };
@@ -5083,7 +5237,7 @@ precision mediump float; void main(){}`;
     let guardou = true; try { localStorage.setItem(MARCA, JSON.stringify(marca)); } catch (e) { guardou = false; }
     try {
       const vistas = sem3d ? null : fotosPdf(tipo), falta = !sem3d && !vistas ? ' Este aparelho não abriu o 3D, então saiu sem a folha da casa.' : '';
-      baixar(window.PlantaPDF.gerarPDF(planta, { porM2, uf, ...dadosPdf, marca, casa3d: vistas && { telhado: window.Telhado.TIPOS[tipo], vistas } }), 'application/pdf', window.PlantaPDF.nomeArquivo(dadosPdf.nome));
+      baixar(window.PlantaPDF.gerarPDF(planta, { porM2, uf, ...dadosPdf, marca, moveis: fPdf.moveis.checked, casa3d: vistas && { telhado: window.Telhado.TIPOS[tipo], vistas } }), 'application/pdf', window.PlantaPDF.nomeArquivo(dadosPdf.nome));
       avisar((guardou ? 'PDF gerado. Veja na pasta de downloads.' : 'PDF gerado, mas não consegui guardar sua marca neste aparelho.') + falta);
     } catch (e) { console.error(e); avisar('Não consegui gerar o PDF desta planta.'); }
   };
