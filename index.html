@@ -403,12 +403,14 @@ dialog::backdrop{background:#1d2b2880}
 <dialog id="dlgPdf" aria-labelledby="tPdf">
   <form method="dialog" id="formPdf" class="dlg">
     <h2 id="tPdf">Baixar a planta em PDF</h2>
-    <p class="nota">Folhas A4: planta em escala (uma por andar), casa em 3D, implantação com áreas, e custo com avisos.</p>
+    <p class="nota">Folhas A4: planta em escala (uma por andar), casa em 3D, cobertura, fachadas, implantação com áreas, e custo com avisos.</p>
     <label>Nome do projeto (opcional)<input type="text" name="nome" maxlength="60" autocomplete="off"></label>
     <label>Cliente (opcional)<input type="text" name="cliente" maxlength="60" autocomplete="off"></label>
     <label>Endereço ou cidade (opcional)<input type="text" name="local" maxlength="60" autocomplete="off"></label>
     <label class="marca-j"><input type="checkbox" name="moveis" checked>Mostrar os móveis na planta baixa</label>
-    <label>Folha com a casa em 3D<select name="casa3d"><option value="quatro">Com telhado de quatro águas</option><option value="duas">Com telhado de duas águas</option><option value="platibanda">Com platibanda</option><option value="nao">Não incluir</option></select></label>
+    <label class="marca-j"><input type="checkbox" name="casa3d" checked>Folha com a casa em 3D</label>
+    <label class="marca-j"><input type="checkbox" name="desenhos" checked>Planta de cobertura e fachadas</label>
+    <label>Telhado<select name="telhado"><option value="quatro">Quatro águas</option><option value="duas">Duas águas</option><option value="platibanda">Platibanda</option></select></label>
     <details id="marcaPdf">
       <summary>Sua marca no PDF</summary>
       <label>Seu nome ou empresa<input type="text" name="autor" maxlength="60" autocomplete="off"></label>
@@ -2845,6 +2847,18 @@ dialog::backdrop{background:#1d2b2880}
     for (const c of planta.comodos) if (c.tipo !== 'escada') rotular(p, c, k, X, Y, moveis, g);
   }
 
+  const fachadas = () => typeof module !== 'undefined' && module.exports ? require('./fachadas.js') : raiz.Fachadas;
+  const PINTA = { parede: '#f6f4ee', pilar: '#eceae3', testa: '#efece4', telha: '#ecd3c6', janela: '#ffffff', vidro: '#d9eaf0', porta: '#e6d5c1', portao: '#e3e7e6', guarda: '#e6ecee', mureta: '#dcd9cf', laje: '#eef0ef' };
+  const FINO = { janela: .13, vidro: .1, porta: .13, portao: .1, guarda: .1 };
+  // Preenche com um fio da mesma cor, para não aparecer emenda entre as peças.
+  const pecas = (p, fs, X, Y) => { for (const q of fs) if (!q.fura) p.poli(q.p.map(([x, y]) => [X(x), Y(y)]), { fill: PINTA[q.tipo], stroke: PINTA[q.tipo], lw: .12 }, true); };
+  // Seta de queda da água, com a ponta para onde ela corre.
+  function seta(p, x, y, cai, c) {
+    const [a, b] = { N: [0, -1], S: [0, 1], O: [-1, 0], L: [1, 0] }[cai], q = (d, f) => [x + a * d - b * f, y + b * d + a * f];
+    p.poli([q(-c / 2, 0), q(c / 2, 0)], { stroke: TINTA, lw: .2 }); p.poli([q(c / 2, 0), q(c / 2 - 1.8, .8), q(c / 2 - 1.8, -.8)], { fill: TINTA }, true);
+    if (c > 6) a ? p.texto(x, y - .9, 'i = 30%', { tam: 6, al: 'c' }) : p.texto(x - .9, y, 'i = 30%', { tam: 6, al: 'c', girar: true });
+  }
+
   function tabela(p, x, y, w, cols, linhas, rh = 6.2) {
     for (const l of linhas) {
       const o = l.op || {};
@@ -2869,8 +2883,9 @@ dialog::backdrop{background:#1d2b2880}
 
   /* ---------- páginas ---------- */
   // casa3d: { telhado: nome do tipo, vistas: [{ nome, url }] }, com imagens JPEG na proporção de FOTO. Sem ela, o PDF sai sem a folha.
+  // telhado: tipo do telhado (Telhado.TIPOS). Com ele, saem as folhas de cobertura e fachadas.
   const FOTO = { w: 186, h: 114 };
-  function gerarPDF(planta, { porM2 = 2010, uf = '', nome = '', local = '', cliente = '', marca = {}, casa3d = null, moveis = true, data = new Date() } = {}) {
+  function gerarPDF(planta, { porM2 = 2010, uf = '', nome = '', local = '', cliente = '', marca = {}, casa3d = null, moveis = true, telhado = null, data = new Date() } = {}) {
     const vs = M.pisos(planta), a = M.analisar(planta), gs = a.pisos.map(q => q.montada), g = gs[0], c = M.custo(a, porM2), p = new Papel(), NOME = ['Térreo', 'Primeiro andar'];
     if (!g.fechados.length) throw new Error('A planta não tem cômodos.');
     nome = nome.trim() || planta.titulo || 'Planta da casa'; local = local.trim(); cliente = cliente.trim();
@@ -2916,6 +2931,45 @@ dialog::backdrop{background:#1d2b2880}
       abrir('A casa em 3D' + (local ? ' · ' + local : ''), '');
       fotos.forEach((v, i) => { const y = 31 + i * (FOTO.h + 9); p.fotos.push(v.g); p.imagem(MG, y, FOTO.w, FOTO.h, 'Foto' + i); p.ret(MG, y, FOTO.w, FOTO.h, { stroke: LINHA, lw: .2 }); p.texto(MG, y + FOTO.h + 5, v.nome, { tam: 9.5, neg: true }); });
       p.texto(MG, 281, 'Imagem ilustrativa.' + (casa3d.telhado ? ' Telhado: ' + casa3d.telhado.toLowerCase() + '.' : '') + ' Cores, telhado, jardim e móveis servem só para dar ideia da casa.', { tam: 7.5, cor: SUAVE });
+    }
+
+    if (telhado) folhaCobertura(), folhasFachadas();
+    function folhaCobertura() {
+      const c = fachadas().cobertura(planta, telhado); if (!c.lim) return;
+      const topo = 45, aw = W - 30, ah = 262 - topo, doLote = escalaPara(L, P, aw, ah), lote = doLote <= 150, b = lote ? { x0: Math.min(0, c.lim.x0), x1: Math.max(L, c.lim.x1), y0: Math.min(0, c.lim.y0), y1: Math.max(P, c.lim.y1) } : c.lim;
+      const w = b.x1 - b.x0, h = b.y1 - b.y0, esc = escalaPara(w, h, aw, ah), k = 10 / esc, ox = MG + 18 + (aw - w * k) / 2, oy = topo + (ah - h * k) * .3, X = x => ox + (x - b.x0) * k, Y = y => oy + (y - b.y0) * k;
+      abrir('Planta de cobertura' + (local ? ' · ' + local : ''), 'Escala 1:' + esc);
+      if (lote) { p.ret(X(0), Y(0), L * k, P * k, { stroke: SUAVE, lw: .3, dash: [2.4, 1.2] }); p.texto(X(L / 2), Y(P) + 4.5, 'Rua', { tam: 9, neg: true, al: 'c' }); }
+      pecas(p, c.faces, X, Y);
+      for (const q of c.paredes) for (const r of q) p.ret(X(r.x), Y(r.y), r.w * k, r.h * k, { stroke: '#9aa7a2', lw: .12, dash: [1.2, .9] });
+      for (const l of c.linhas) p.poli([[X(l.a[0]), Y(l.a[1])], [X(l.b[0]), Y(l.b[1])]], { stroke: TINTA, lw: l.cumeeira ? .5 : .22 });
+      for (const s of c.setas) { const m = Math.min(9, s.d * k * 1.6); if (m > 2.5) seta(p, X(s.x), Y(s.y), s.cai, m); }
+      const l = c.lim; cota(p, X(l.x0), Y(b.y0) - 6, X(l.x1), Y(b.y0) - 6, met(l.x1 - l.x0), 8); cota(p, X(b.x0) - 6, Y(l.y0), X(b.x0) - 6, Y(l.y1), met(l.y1 - l.y0), 8);
+      const nota = (telhado === 'platibanda' ? 'Laje atrás de mureta de 60 cm. O caimento da laje e os ralos ficam para o projeto.' : 'Inclinação de 30% e beiral de 50 cm, menos nas divisas e empenas. Setas: queda da água. Linha grossa: cumeeira.' + (c.calha ? ' Na divisa: mureta com calha por dentro.' : '')) + ' Tracejado fino: paredes embaixo.';
+      quebrar(nota, W, 7.5).forEach((t, i) => p.texto(MG, 278 + i * 3.6, t, { tam: 7.5, cor: SUAVE }));
+    }
+    function folhasFachadas() {
+      const F = fachadas(), fs = ['S', 'N', 'O', 'L'].map(l => F.fachada(planta, l, telhado)), larg = Math.max(...fs.map(q => q.x1 - q.x0)), RESTO = 23, cabem = 278 - 31;
+      // As quatro na mesma escala: a maior em que cabem na largura e em até duas folhas.
+      const dividir = e => { const r = [[]]; let y = 0; for (const q of fs) { const h = q.topo * 10 / e + RESTO; if (y + h > cabem && y) { r.push([]); y = 0; } r.at(-1).push(q); y += h; } return r; };
+      const esc = ESCALAS.find(e => larg * 10 / e <= W - 30 && dividir(e).length <= 2) || 1000, k = 10 / esc;
+      dividir(esc).forEach((folha, n) => {
+        abrir((n ? 'Fachadas (continuação)' : 'Fachadas') + (local ? ' · ' + local : ''), 'Escala 1:' + esc);
+        const sobra = Math.min(12, (cabem - folha.reduce((s, q) => s + q.topo * k + RESTO, 0)) / folha.length); let y = 31;
+        for (const q of folha) {
+          p.texto(MG, y + 4, q.nome, { tam: 10, neg: true });
+          const chao = y + 9 + q.topo * k, ox = MG + 18 + (W - 30 - (q.x1 - q.x0) * k) / 2, X = u => ox + (u - q.x0) * k, Y = z => chao - z * k;
+          pecas(p, q.faces, X, Y);
+          for (const l of q.linhas) p.poli([[X(l.a[0]), Y(l.a[1])], [X(l.b[0]), Y(l.b[1])]], { stroke: TINTA, lw: FINO[l.tipo] || .2 });
+          p.poli([[ox - 6, chao], [X(q.x1) + 6, chao]], { stroke: TINTA, lw: .5 });
+          const ns = [...q.niveis, ...(q.topo - q.niveis.at(-1) > 10 ? [q.topo] : [])];
+          for (let i = 0; i + 1 < ns.length; i++) cota(p, ox - 5, Y(ns[i + 1]), ox - 5, Y(ns[i]), met(ns[i + 1] - ns[i]));
+          if (ns.length > 2) cota(p, ox - 10.5, Y(q.topo), ox - 10.5, chao, met(q.topo), 7.5);
+          if (q.casa) cota(p, X(q.casa[0]), chao + 5.5, X(q.casa[1]), chao + 5.5, met(q.casa[1] - q.casa[0]), 7.5);
+          y += q.topo * k + RESTO + sobra;
+        }
+        p.texto(MG, 281, 'Medidas em metros. Direita e esquerda de quem olha a casa da rua. Alturas a partir do piso do térreo. Telhado: ' + (typeof module !== 'undefined' && module.exports ? require('./telhado.js') : raiz.Telhado).TIPOS[telhado].toLowerCase() + ', como sugestão.', { tam: 7.5, cor: SUAVE });
+      });
     }
 
     // 2. Implantação e quadro de áreas
@@ -2991,13 +3045,13 @@ dialog::backdrop{background:#1d2b2880}
   'use strict';
   const no = typeof module !== 'undefined' && module.exports;
   const M = no ? require('./motor.js') : raiz.Motor, { largura, cortes, latin } = no ? require('./pdf.js') : raiz.PlantaPDF;
-  const V = no ? require('./moveis.js') : null, S2 = no ? require('./simbolos.js') : null, mobilia = () => V || raiz.Moveis, simbolos = () => S2 || raiz.Simbolos;
+  const V = no ? require('./moveis.js') : null, S2 = no ? require('./simbolos.js') : null, mobilia = () => V || raiz.Moveis, simbolos = () => S2 || raiz.Simbolos, fachadas = () => no ? require('./fachadas.js') : raiz.Fachadas;
   const MEIA = M.PAREDE / 2, CASA_ALTA = 0.716; // altura da maiúscula em relação ao corpo da letra
   // ARQ-AMBIENTE sai desligada e sem impressão: é o contorno interno de cada cômodo, para medir área.
   // nome: [cor do AutoCAD, tipo de linha, espessura em centésimos de mm]
   const CAMADAS = {
     'ARQ-PAREDE': [7, 'CONTINUOUS', 50], 'ARQ-PORTA': [3, 'CONTINUOUS', 18], 'ARQ-JANELA': [4, 'CONTINUOUS', 18], 'ARQ-COBERTURA': [8, 'TRACEJADA', 18],
-    'ARQ-ESCADA': [8, 'CONTINUOUS', 13], 'ARQ-EXTERNO': [3, 'TRACEJADA', 13], 'ARQ-MOBILIARIO': [8, 'CONTINUOUS', 9], 'ARQ-AMBIENTE': [9, 'CONTINUOUS', 0], 'ARQ-TEXTO': [2, 'CONTINUOUS', 18], 'ARQ-COTA': [1, 'CONTINUOUS', 13], 'ARQ-TERRENO': [6, 'TRACEJADA', 30]
+    'ARQ-ESCADA': [8, 'CONTINUOUS', 13], 'ARQ-EXTERNO': [3, 'TRACEJADA', 13], 'ARQ-MOBILIARIO': [8, 'CONTINUOUS', 9], 'ARQ-TELHADO': [30, 'CONTINUOUS', 25], 'ARQ-FACHADA': [7, 'CONTINUOUS', 25], 'ARQ-FACHADA-VAO': [4, 'CONTINUOUS', 13], 'ARQ-AMBIENTE': [9, 'CONTINUOUS', 0], 'ARQ-TEXTO': [2, 'CONTINUOUS', 18], 'ARQ-COTA': [1, 'CONTINUOUS', 13], 'ARQ-TERRENO': [6, 'TRACEJADA', 30]
   };
   const num = v => { const n = Math.round(v * 1e6) / 1e6; if (!Number.isFinite(n)) throw new Error('medida inválida'); return String(n === 0 ? 0 : n); };
   const met = v => (Math.round(v * 100 + 1e-6) / 100).toFixed(2).replace('.', ',');
@@ -3041,7 +3095,7 @@ dialog::backdrop{background:#1d2b2880}
     return voltas;
   }
 
-  function gerarDXF(planta, { nome = '', data = new Date() } = {}) {
+  function gerarDXF(planta, { nome = '', telhado = planta.telhado || 'quatro', data = new Date() } = {}) {
     const vs = M.pisos(planta), { L, P } = planta.lote;
     if (!planta.comodos.some(c => !M.aberto(c))) throw new Error('A planta não tem cômodos.');
     nome = nome.trim() || planta.titulo || 'Planta da casa';
@@ -3065,6 +3119,18 @@ dialog::backdrop{background:#1d2b2880}
     const D = lista(MS), ret = (c, x, y, w, a) => D.poli(c, [[X(x), Y(y + a)], [X(x + w), Y(y + a)], [X(x + w), Y(y)], [X(x), Y(y)]]);
 
     const dia = [data.getDate(), data.getMonth() + 1].map(n => String(n).padStart(2, '0')).join('/') + '/' + data.getFullYear(); let nd = 0, ext = null;
+    // Cota de a até b: base é onde está o que se mede, linha é onde a cota aparece (já em metros, y para cima).
+    const cota = (v, a, b, base, linha) => {
+      if (a > b) [a, b] = [b, a]; if (b - a < .15) return;
+      const p = (s, q) => v ? [q, s] : [s, q], [x1, y1] = p(a, linha), [x2, y2] = p(b, linha), t = .06, alt = Math.min(.12, (b - a) * .9 / (largura(met(b - a), 72 / 25.4) / CASA_ALTA)), [tx, ty] = p((a + b) / 2, linha + (v ? -1 : 1) * (alt / 2 + .05));
+      const n = bloco('*D' + ++nd, k => {
+        k.linha('0', x1, y1, x2, y2); for (const [x, y] of [[x1, y1], [x2, y2]]) k.linha('0', x - t, y - t, x + t, y + t);
+        k.texto('0', tx, ty, alt, met(b - a), v ? 90 : 0);
+      }, true);
+      const [p1, p2] = [p(a, base), p(b, base)];
+      D.ent('DIMENSION', 'ARQ-COTA', 'AcDbDimension', 2, n, 10, num(x2), 20, num(y2), 30, 0, 11, num(tx), 21, num(ty), 31, 0, 70, 32, 71, 5, 42, num(b - a), 3, 'GERADOR',
+        100, 'AcDbAlignedDimension', 13, num(p1[0]), 23, num(p1[1]), 33, 0, 14, num(p2[0]), 24, num(p2[1]), 34, 0, 50, v ? 90 : 0, 100, 'AcDbRotatedDimension');
+    }
     vs.forEach((planta, andar) => {
     const g = M.montar(planta); if (!g.fechados.length) return; dx = andar * (L + 500);
     ret('ARQ-TERRENO', 0, 0, L, P);
@@ -3120,18 +3186,6 @@ dialog::backdrop{background:#1d2b2880}
       ls.forEach(([t, s0], i) => { const s = s0 * q.k; const d = (i - (ls.length - 1) / 2) * passo; D.texto('ARQ-TEXTO', deitar ? cx + d : cx, deitar ? cy : cy - d, s, t, deitar ? 90 : 0); });
     }
 
-    // Cota de a até b: base é onde está o que se mede, linha é onde a cota aparece (já em metros, y para cima).
-    const cota = (v, a, b, base, linha) => {
-      if (a > b) [a, b] = [b, a]; if (b - a < .15) return;
-      const p = (s, q) => v ? [q, s] : [s, q], [x1, y1] = p(a, linha), [x2, y2] = p(b, linha), t = .06, alt = Math.min(.12, (b - a) * .9 / (largura(met(b - a), 72 / 25.4) / CASA_ALTA)), [tx, ty] = p((a + b) / 2, linha + (v ? -1 : 1) * (alt / 2 + .05));
-      const n = bloco('*D' + ++nd, k => {
-        k.linha('0', x1, y1, x2, y2); for (const [x, y] of [[x1, y1], [x2, y2]]) k.linha('0', x - t, y - t, x + t, y + t);
-        k.texto('0', tx, ty, alt, met(b - a), v ? 90 : 0);
-      }, true);
-      const [p1, p2] = [p(a, base), p(b, base)];
-      D.ent('DIMENSION', 'ARQ-COTA', 'AcDbDimension', 2, n, 10, num(x2), 20, num(y2), 30, 0, 11, num(tx), 21, num(ty), 31, 0, 70, 32, 71, 5, 42, num(b - a), 3, 'GERADOR',
-        100, 'AcDbAlignedDimension', 13, num(p1[0]), 23, num(p1[1]), 33, 0, 14, num(p2[0]), 24, num(p2[1]), 34, 0, 50, v ? 90 : 0, 100, 'AcDbRotatedDimension');
-    }
     const lim = cs => ({ x0: Math.min(...cs.map(c => c.x)), x1: Math.max(...cs.map(c => c.x + c.w)), y0: Math.min(...cs.map(c => c.y)), y1: Math.max(...cs.map(c => c.y + c.h)) });
     const b = lim(planta.comodos), f = lim(g.fechados), perto = { N: b.y0 - 50, S: b.y1 + 50, O: b.x0 - 50, L: b.x1 + 50 }, borda = { N: b.y0, S: b.y1, O: b.x0, L: b.x1 };
     for (const l of ['N', 'S', 'O', 'L']) { // cotas parciais, no eixo das paredes
@@ -3150,6 +3204,32 @@ dialog::backdrop{background:#1d2b2880}
     const e = { x0: X(esq - 90), x1: X(Math.max(L, perto.L) + 50), y0: Y(pe + 200), y1: Y(topo - 90) };
     ext = ext ? { x0: Math.min(ext.x0, e.x0), x1: Math.max(ext.x1, e.x1), y0: Math.min(ext.y0, e.y0), y1: Math.max(ext.y1, e.y1) } : e;
     });
+
+    /* ---------- cobertura e fachadas, à direita das plantas ---------- */
+    const c = fachadas().cobertura(planta, telhado);
+    if (c.lim) {
+      const rotulo = (x, y, t) => D.texto('ARQ-TEXTO', x, y, .2, t); dx = vs.length * (L + 500);
+      ret('ARQ-TERRENO', 0, 0, L, P);
+      for (const q of c.paredes) for (const r of q) ret('ARQ-COBERTURA', r.x, r.y, r.w, r.h);
+      for (const l of c.linhas) D.linha('ARQ-TELHADO', X(l.a[0]), Y(l.a[1]), X(l.b[0]), Y(l.b[1]));
+      for (const s of c.setas) {
+        const [a, b] = { N: [0, 1], S: [0, -1], O: [-1, 0], L: [1, 0] }[s.cai], m = Math.min(1, s.d * .016) / 2, x = X(s.x), y = Y(s.y), q = (u, v) => [x + a * u - b * v, y + b * u + a * v]; if (m < .15) continue;
+        D.linha('ARQ-TELHADO', ...q(-m, 0), ...q(m, 0)); D.linha('ARQ-TELHADO', ...q(m, 0), ...q(m - .16, .07)); D.linha('ARQ-TELHADO', ...q(m, 0), ...q(m - .16, -.07));
+        if (m > .3) D.texto('ARQ-TEXTO', x - (a ? 0 : .12), y + (a ? .12 : 0), .1, 'i = 30%', a ? 0 : 90);
+      }
+      const q = c.lim; cota(false, X(q.x0), X(q.x1), Y(q.y0), Y(Math.min(0, q.y0) - 50)); cota(true, Y(q.y0), Y(q.y1), X(q.x0), X(Math.min(0, q.x0) - 50));
+      rotulo(X(L / 2), Y(P + 50), 'RUA'); rotulo(X(L / 2), Y(P + 120), 'PLANTA DE COBERTURA');
+      let x0 = X(L) + 5, alto = 0;
+      for (const l of ['S', 'N', 'O', 'L']) {
+        const f = fachadas().fachada(planta, l, telhado), px = u => x0 + (u - f.x0) / 100;
+        for (const s of f.linhas) D.linha(['janela', 'vidro', 'porta', 'portao', 'guarda'].includes(s.tipo) ? 'ARQ-FACHADA-VAO' : s.tipo === 'telha' ? 'ARQ-TELHADO' : 'ARQ-FACHADA', px(s.a[0]), U(s.a[1]), px(s.b[0]), U(s.b[1]));
+        D.linha('ARQ-FACHADA', x0 - .5, 0, px(f.x1) + .5, 0);
+        const ns = [...f.niveis, ...(f.topo - f.niveis.at(-1) > 10 ? [f.topo] : [])]; for (let i = 0; i + 1 < ns.length; i++) cota(true, U(ns[i]), U(ns[i + 1]), x0, x0 - .7);
+        if (ns.length > 2) cota(true, 0, U(f.topo), x0, x0 - 1.2); if (f.casa) cota(false, px(f.casa[0]), px(f.casa[1]), 0, -.6);
+        rotulo((x0 + px(f.x1)) / 2, -1.3, f.nome.toUpperCase()); alto = Math.max(alto, U(f.topo)); x0 = px(f.x1) + 4;
+      }
+      ext = { ...ext, x1: Math.max(ext.x1, x0 - 3), y1: Math.max(ext.y1, alto + 1) };
+    }
 
     /* ---------- arquivo ---------- */
     const altura = Math.max(ext.y1 - ext.y0, (ext.x1 - ext.x0) / 1.6) * 1.05;
@@ -4092,6 +4172,177 @@ precision mediump float; void main(){}`;
 
   const api = { passavel, volumes, Vista, ALTURAS, RAIO, obstaculos, livre, andar, chegada, rota, roteiro };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.Tres = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* Planta de cobertura e fachadas em linhas, para o PDF e o DXF. Tudo em cm.
+ * As peças vêm do 3D (paredes, pilares, telhado). Cada uma vira uma face vista de frente, com a sua distância até quem olha;
+ * das bordas fica só o que nenhuma outra face tapa. Nas vistas, o primeiro eixo vai para a direita e o segundo para cima. */
+(function (raiz) {
+  'use strict';
+  const no = typeof module !== 'undefined' && module.exports, M = no ? require('./motor.js') : raiz.Motor;
+  const tres = () => no ? require('./tres.js') : raiz.Tres, telhados = () => no ? require('./telhado.js') : raiz.Telhado;
+  const MEIA = M.PAREDE / 2, FOLGA = .5; // FOLGA: diferença de distância que ainda conta como mesma face
+  // De onde se olha: f leva x, y, z para a vista; prof é a distância (menor = mais perto).
+  const LADOS = {
+    S: { nome: 'Fachada da frente (rua)', eixo: 'h', f: (x, y, z) => [x, z], prof: (x, y) => -y, sinal: 1 },
+    N: { nome: 'Fachada do fundo', eixo: 'h', f: (x, y, z) => [-x, z], prof: (x, y) => y, sinal: -1 },
+    O: { nome: 'Fachada lateral esquerda', eixo: 'v', f: (x, y, z) => [y, z], prof: x => x, sinal: -1 },
+    L: { nome: 'Fachada lateral direita', eixo: 'v', f: (x, y, z) => [-y, z], prof: x => -x, sinal: 1 }
+  };
+  const CIMA = { f: (x, y) => [x, -y], prof: (x, y, z) => -z };
+
+  /* ---------- faces e linhas visíveis ---------- */
+  const area = p => p.reduce((s, q, i) => { const r = p[(i + 1) % p.length]; return s + q[0] * r[1] - r[0] * q[1]; }, 0) / 2;
+  // Face convexa de pontos 3D. op.borda: false para tapar sem desenhar contorno; op.fura: desenha contorno sem tapar.
+  function face(v, tipo, pts, op = {}) {
+    let p = pts.map(q => v.f(...q)), d = pts.map(q => v.prof(...q)); const a = area(p); if (Math.abs(a) < 1) return null;
+    if (a < 0) { p = p.slice().reverse(); d = d.slice().reverse(); }
+    // Distância como plano: d = A·u + B·w + C, pelos três pontos mais abertos.
+    let m = [0, 1, 2], maior = 0; for (let i = 1; i + 1 < p.length; i++) { const s = Math.abs(area([p[0], p[i], p[i + 1]])); if (s > maior) { maior = s; m = [0, i, i + 1]; } }
+    const [i, j, k] = m, u1 = p[j][0] - p[i][0], w1 = p[j][1] - p[i][1], u2 = p[k][0] - p[i][0], w2 = p[k][1] - p[i][1], D = u1 * w2 - u2 * w1, e1 = d[j] - d[i], e2 = d[k] - d[i], A = (e1 * w2 - e2 * w1) / D, B = (u1 * e2 - u2 * e1) / D, C = d[i] - A * p[i][0] - B * p[i][1];
+    const r = n => Math.round(n * 1e3) / 1e3;
+    return { tipo, p, A, B, C, longe: Math.max(...d), grupo: [op.grupo || tipo, r(A) + 0, r(B) + 0, Math.round(C * 5)].join('|'), borda: op.borda !== false, fura: !!op.fura, cai: op.cai,
+      x0: Math.min(...p.map(q => q[0])), x1: Math.max(...p.map(q => q[0])), y0: Math.min(...p.map(q => q[1])), y1: Math.max(...p.map(q => q[1])) };
+  }
+  const longeEm = (q, x, y) => q.A * x + q.B * y + q.C;
+  // Pedaço do segmento a→b dentro do polígono convexo, em 0..1; dentro de `e` da borda não conta.
+  function corte(q, a, b, e) {
+    let t0 = 0, t1 = 1; const p = q.p, dx = b[0] - a[0], dy = b[1] - a[1];
+    for (let i = 0; i < p.length; i++) {
+      const s = p[i], r = p[(i + 1) % p.length], ex = r[0] - s[0], ey = r[1] - s[1], L = Math.hypot(ex, ey); if (L < 1e-6) continue;
+      const n = ((a[1] - s[1]) * ex - (a[0] - s[0]) * ey) / L - e, m = (dy * ex - dx * ey) / L; // distância para dentro
+      if (Math.abs(m) < 1e-9) { if (n < 0) return null; continue; }
+      const t = -n / m; if (m > 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t); if (t0 >= t1) return null;
+    }
+    return [t0, t1];
+  }
+  const tirar = (l, a, b) => l.flatMap(([c, d]) => b <= c || a >= d ? [[c, d]] : [[c, a], [b, d]].filter(q => q[1] - q[0] > 1e-9));
+  const somar = l => { const s = []; for (const [a, b] of l.sort((p, q) => p[0] - q[0])) { const u = s[s.length - 1]; if (u && a <= u[1] + 1e-6) u[1] = Math.max(u[1], b); else s.push([a, b]); } return s; };
+
+  function linhas(faces) {
+    const retas = new Map(), grupos = new Map(); for (const q of faces) { if (!grupos.has(q.grupo)) grupos.set(q.grupo, []); grupos.get(q.grupo).push(q); }
+    for (const f of faces) if (f.borda) f.p.forEach((a, i) => {
+      const b = f.p[(i + 1) % f.p.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .5) return;
+      const bx = [Math.min(a[0], b[0]) - 1, Math.max(a[0], b[0]) + 1, Math.min(a[1], b[1]) - 1, Math.max(a[1], b[1]) + 1], perto = q => q.x0 < bx[1] && q.x1 > bx[0] && q.y0 < bx[3] && q.y1 > bx[2];
+      let ts = [[0, 1]];
+      for (const q of faces) {
+        if (q.fura || q.grupo === f.grupo || !perto(q)) continue; const c = corte(q, a, b, -.05); if (!c) continue;
+        // Onde a outra face está mais perto. As distâncias variam em linha reta, então basta achar onde se cruzam.
+        const em = t => { const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; return longeEm(f, x, y) - longeEm(q, x, y) - FOLGA; }, g0 = em(c[0]), g1 = em(c[1]);
+        if (g0 <= 0 && g1 <= 0) continue; const x = c[0] + (c[1] - c[0]) * g0 / (g0 - g1);
+        ts = tirar(ts, g0 > 0 ? c[0] : x, g1 > 0 ? c[1] : x); if (!ts.length) return;
+      }
+      // Emenda dentro da mesma face (mesmo plano dos dois lados) não é linha.
+      const n = [-(b[1] - a[1]) / L * .4, (b[0] - a[0]) / L * .4], cobre = s => somar(grupos.get(f.grupo).map(q => perto(q) && corte(q, [a[0] + n[0] * s, a[1] + n[1] * s], [b[0] + n[0] * s, b[1] + n[1] * s], 0)).filter(Boolean));
+      const e = cobre(1), d = cobre(-1); for (const [p, q] of e) for (const [r, s] of d) { const x = Math.max(p, r), y = Math.min(q, s); if (y > x) ts = tirar(ts, x, y); }
+      // Junta os trechos que caem na mesma reta, para cada linha sair uma vez só.
+      let ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L; if (ux < -1e-6 || (Math.abs(ux) <= 1e-6 && uy < 0)) { ux = -ux; uy = -uy; }
+      const k = [f.tipo, Math.round(ux * 200), Math.round(uy * 200), Math.round(a[1] * ux - a[0] * uy)].join('|'); if (!retas.has(k)) retas.set(k, { tipo: f.tipo, ux, uy, a, l: [], q: f });
+      const o = retas.get(k), s = t => (a[0] + (b[0] - a[0]) * t - o.a[0]) * o.ux + (a[1] + (b[1] - a[1]) * t - o.a[1]) * o.uy;
+      for (const [t0, t1] of ts) { const p = s(t0), q = s(t1); if (Math.abs(q - p) > 1) o.l.push([Math.min(p, q), Math.max(p, q)]); }
+    });
+    return [...retas.values()].flatMap(o => somar(o.l).map(([s, t]) => ({ tipo: o.tipo, a: [o.a[0] + o.ux * s, o.a[1] + o.uy * s], b: [o.a[0] + o.ux * t, o.a[1] + o.uy * t], q: o.q })));
+  }
+  const visivel = (faces, f, x, y) => { const d = longeEm(f, x, y); return !faces.some(q => q !== f && !q.fura && q.grupo !== f.grupo && corte(q, [x - .1, y], [x + .1, y], 0) && longeEm(q, x, y) < d - FOLGA); };
+
+  // Parte comum de dois polígonos convexos.
+  function comum(p, q) {
+    for (let i = 0; i < q.length && p.length; i++) {
+      const a = q[i], b = q[(i + 1) % q.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-6) continue;
+      const s = r => ((b[0] - a[0]) * (r[1] - a[1]) - (b[1] - a[1]) * (r[0] - a[0])) / L, n = [];
+      p.forEach((r, j) => { const o = p[(j + 1) % p.length], u = s(r), v = s(o); if (u >= 0) n.push(r); if ((u > 0 && v < 0) || (u < 0 && v > 0)) { const k = u / (u - v); n.push([r[0] + (o[0] - r[0]) * k, r[1] + (o[1] - r[1]) * k]); } });
+      p = n;
+    }
+    return p;
+  }
+  function lado(p, A, B, C) { // pedaço do polígono em que A·x + B·y + C >= 0
+    const n = []; p.forEach((r, j) => { const o = p[(j + 1) % p.length], u = A * r[0] + B * r[1] + C, v = A * o[0] + B * o[1] + C; if (u >= 0) n.push(r); if ((u > 0 && v < 0) || (u < 0 && v > 0)) { const k = u / (u - v); n.push([r[0] + (o[0] - r[0]) * k, r[1] + (o[1] - r[1]) * k]); } }); return n;
+  }
+  function partir(faces) {
+    const l = faces.slice();
+    for (let i = 0; i < l.length && l.length < 2000; i++) for (let j = 0; j < i; j++) {
+      const a = l[i], b = l[j]; if (a.fura || b.fura || a.x1 - b.x0 < .5 || b.x1 - a.x0 < .5 || a.y1 - b.y0 < .5 || b.y1 - a.y0 < .5) continue;
+      const A = a.A - b.A, B = a.B - b.B, C = a.C - b.C; if (Math.abs(A) + Math.abs(B) < 1e-6) continue;
+      const c = comum(a.p, b.p), d = c.map(q => A * q[0] + B * q[1] + C); if (c.length < 3 || Math.abs(area(c)) < 5 || Math.max(...d) < .5 || Math.min(...d) > -.5) continue;
+      const k = Math.abs(a.A) + Math.abs(a.B) > Math.abs(b.A) + Math.abs(b.B) ? i : j, f = l[k], ps = [lado(f.p, A, B, C), lado(f.p, -A, -B, -C)].filter(p => p.length > 2 && Math.abs(area(p)) > .01); if (ps.length < 2) continue; // divide a inclinada
+      const [p, q] = ps.map(p => ({ ...f, p, longe: Math.max(...p.map(r => longeEm(f, ...r))), x0: Math.min(...p.map(r => r[0])), x1: Math.max(...p.map(r => r[0])), y0: Math.min(...p.map(r => r[1])), y1: Math.max(...p.map(r => r[1])) }));
+      l[k] = p; l.push(q); if (k === i) j = -1; // a peça i mudou: compara de novo com todas; q entra no fim da fila
+    }
+    return l;
+  }
+  // Ordem de pintura: de trás para a frente, comparando cada par no meio do pedaço em que se sobrepõem.
+  // Peças que se atravessam são divididas na linha do encontro, porque cada lado tem uma ordem.
+  function ordenar(faces) {
+    const l = partir(faces).sort((a, b) => b.longe - a.longe), antes = l.map(() => []);
+    for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
+      const a = l[i], b = l[j]; if (a.x1 - b.x0 < .5 || b.x1 - a.x0 < .5 || a.y1 - b.y0 < .5 || b.y1 - a.y0 < .5) continue;
+      const c = comum(a.p, b.p); if (c.length < 3 || Math.abs(area(c)) < 5) continue;
+      const x = c.reduce((s, q) => s + q[0], 0) / c.length, y = c.reduce((s, q) => s + q[1], 0) / c.length, d = longeEm(a, x, y) - longeEm(b, x, y);
+      if (d > .01) antes[j].push(i); else if (d < -.01) antes[i].push(j);
+    }
+    const r = [], visto = new Set(), ir = i => { if (visto.has(i)) return; visto.add(i); antes[i].forEach(ir); r.push(l[i]); }; l.forEach((_, i) => ir(i)); return r;
+  }
+
+  /* ---------- fachada ---------- */
+  const CLASSE = { parede: 'parede', mureta: 'parede', oitao: 'parede', laje: 'parede', pilar: 'pilar', viga: 'pilar', testa: 'testa', guarda: 'guarda' };
+  function fachada(planta, lado, tipo = 'quatro') {
+    const v = LADOS[lado], pisos = M.pisos(planta), T = telhados().telhado(planta, tipo), { ALTURAS, volumes } = tres(), fs = [], por = q => { if (q) fs.push(q); };
+    // A face da caixa virada para quem olha.
+    const frente = (c, t, op) => { const z0 = Math.max(0, c.z0); if (c.z1 - z0 < .5) return; const h = v.eixo === 'h', d = h ? (v.sinal > 0 ? c.y1 : c.y0) : (v.sinal > 0 ? c.x1 : c.x0); por(face(v, t, h ? [[c.x0, d, z0], [c.x1, d, z0], [c.x1, d, c.z1], [c.x0, d, c.z1]] : [[d, c.y0, z0], [d, c.y1, z0], [d, c.y1, c.z1], [d, c.y0, c.z1]], op)); };
+    pisos.forEach((p, k) => {
+      const g = M.montar(p), z = k * M.PISO;
+      for (const c of volumes(p, g, { telhado: true })) {
+        if (CLASSE[c.tipo]) frente(c, CLASSE[c.tipo]); else if (c.tipo === 'vidro' && Math.abs(c.z0 - z - 5) < .1) frente(c, 'guarda', { fura: true });
+      }
+      const vao = (o, z0, z1, t, extra) => {
+        if (o.eixo !== v.eixo) return; const d = o.pos + v.sinal * MEIA, a = o.ini, b = o.ini + o.larg, cx = (s, e, y0, y1, r = 0) => v.eixo === 'h' ? { x0: s, x1: e, y0: d + r * v.sinal, y1: d + r * v.sinal, z0: z + y0, z1: z + y1 } : { x0: d + r * v.sinal, x1: d + r * v.sinal, y0: s, y1: e, z0: z + y0, z1: z + y1 };
+        frente(cx(a, b, z0, z1), 'parede', { borda: false }); // fecha o buraco da parede
+        frente(cx(a, b, z0, z1, 1), t); for (const [s, e, y0, y1, w = t] of extra) frente(cx(s, e, y0, y1, 2), w);
+      };
+      for (const j of g.janelas) {
+        const z0 = j.alta ? ALTURAS.peitorilBanho : ALTURAS.peitoril, z1 = ALTURAS.porta, a = j.ini, b = a + j.larg, n = j.larg > 170 ? 4 : 2, w = (j.larg - 8) / n;
+        vao(j, z0, z1, 'janela', Array.from({ length: n }, (_, i) => [a + 4 + w * i, a + 4 + w * (i + 1), z0 + 4, z1 - 4, 'vidro']));
+      }
+      for (const o of g.passagens) {
+        const a = o.ini, b = a + o.larg;
+        if (o.modo === 'porta') { const m = o.inv ? a + 9 : b - 9; vao(o, 0, ALTURAS.porta, 'porta', [[a + 4, b - 4, 0, ALTURAS.porta - 4], [m - 2, m + 2, 98, 106]]); }
+        else if (o.modo === 'portao') vao(o, 0, ALTURAS.portao, 'portao', Array.from({ length: 5 }, (_, i) => [a + 3, b - 3, ALTURAS.portao * i / 5, ALTURAS.portao * (i + 1) / 5 - 1]));
+      }
+    });
+    for (const c of T.caixas) frente(c, CLASSE[c.tipo] || 'parede');
+    for (const f of T.faces) if (f.tipo !== 'laje') por(face(v, f.tipo === 'telha' ? 'telha' : 'parede', f.p));
+    const ls = linhas(fs), us = fs.flatMap(f => [f.x0, f.x1]), H = pisos.length * M.PISO - (M.PISO - ALTURAS.parede), fech = pisos.flatMap(p => p.comodos.filter(c => !M.aberto(c))).flatMap(c => [v.f(c.x, c.y, 0)[0], v.f(c.x + c.w, c.y + c.h, 0)[0]]);
+    return { lado, nome: v.nome, faces: ordenar(fs), linhas: ls, x0: Math.min(...us), x1: Math.max(...us), topo: Math.max(...fs.map(f => f.y1)),
+      casa: fech.length ? [Math.min(...fech) - MEIA, Math.max(...fech) + MEIA] : null, niveis: [0, ...(pisos.length > 1 ? [M.PISO] : []), H] };
+  }
+
+  /* ---------- planta de cobertura ---------- */
+  function cobertura(planta, tipo = 'quatro') {
+    const T = telhados().telhado(planta, tipo), pisos = M.pisos(planta), fs = [], por = q => { if (q) fs.push(q); };
+    for (const c of T.caixas) por(face(CIMA, c.tipo === 'mureta' ? 'mureta' : c.tipo === 'laje' ? 'laje' : 'testa', [[c.x0, c.y0, c.z1], [c.x1, c.y0, c.z1], [c.x1, c.y1, c.z1], [c.x0, c.y1, c.z1]]));
+    for (const f of T.faces) if (f.n[2] > .1) por(face(CIMA, f.tipo === 'laje' ? 'laje' : 'telha', f.p, { cai: f.cai }));
+    const ls = linhas(fs), telha = fs.filter(f => f.tipo === 'telha'), desce = (x, y, z) => telha.some(f => { const d = z + longeEm(f, x, y); return d > .3 && d < 4 && corte(f, [x - .1, y], [x + .1, y], 0); });
+    for (const l of ls) if (l.tipo === 'telha') { // cumeeira: linha na horizontal, com telha descendo dos dois lados
+      const z = q => -longeEm(l.q, ...q), m = [(l.a[0] + l.b[0]) / 2, (l.a[1] + l.b[1]) / 2], L = Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]), n = [-(l.b[1] - l.a[1]) / L * 2, (l.b[0] - l.a[0]) / L * 2];
+      l.cumeeira = Math.abs(z(l.a) - z(l.b)) < 1 && desce(m[0] + n[0], m[1] + n[1], z(m)) && desce(m[0] - n[0], m[1] - n[1], z(m));
+    }
+    // Uma seta por água, no ponto mais folgado do trecho que aparece.
+    const setas = [], grupos = new Map(); for (const f of telha) { if (!grupos.has(f.grupo)) grupos.set(f.grupo, []); grupos.get(f.grupo).push(f); }
+    const ate = (l, x, y) => { const dx = l.b[0] - l.a[0], dy = l.b[1] - l.a[1], t = Math.max(0, Math.min(1, ((x - l.a[0]) * dx + (y - l.a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - l.a[0] - dx * t, y - l.a[1] - dy * t); };
+    for (const l of grupos.values()) {
+      let m = null;
+      for (const f of l) for (let x = f.x0 + 12; x < f.x1; x += 25) for (let y = f.y0 + 12; y < f.y1; y += 25) if (corte(f, [x - .1, y], [x + .1, y], 0) && visivel(fs, f, x, y)) { const d = Math.min(...ls.map(q => ate(q, x, y)), ...setas.map(s => Math.hypot(s.x - x, s.y + y) - 70)); if (!m || d > m.d) m = { x, y: -y, d, cai: f.cai }; }
+      if (m && m.d > 25) setas.push(m);
+    }
+    const caixas = [...T.caixas], lim = caixas.length ? { x0: Math.min(...caixas.map(c => c.x0)), x1: Math.max(...caixas.map(c => c.x1)), y0: Math.min(...caixas.map(c => c.y0)), y1: Math.max(...caixas.map(c => c.y1)) } : null;
+    // Aqui y volta a ser o da planta, para baixo.
+    return { linhas: ls.map(l => ({ tipo: l.tipo, cumeeira: !!l.cumeeira, a: [l.a[0], -l.a[1]], b: [l.b[0], -l.b[1]] })), faces: ordenar(fs).map(f => ({ tipo: f.tipo, p: f.p.map(q => [q[0], -q[1]]) })), setas, lim, calha: T.calha,
+      paredes: pisos.map(p => p.comodos.filter(c => !M.aberto(c)).map(c => ({ x: c.x - MEIA, y: c.y - MEIA, w: c.w + 2 * MEIA, h: c.h + 2 * MEIA }))) };
+  }
+
+  const api = { fachada, cobertura, linhas, LADOS };
+  if (no) module.exports = api; else raiz.Fachadas = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>
@@ -5204,7 +5455,7 @@ precision mediump float; void main(){}`;
   };
 
   /* PDF */
-  let dadosPdf = { nome: '', local: '', cliente: '' }, sem3d = false; // sem3d: a pessoa dispensou a folha 3D; vale até fechar o app
+  let dadosPdf = { nome: '', local: '', cliente: '' }, sem3d = false, semDesenhos = false; // o que a pessoa dispensou no PDF; vale até fechar o app
   // A marca vale para todas as plantas e não vai no link nem na cópia.
   const MARCA = 'gerador-de-plantas-marca', fPdf = $('#formPdf').elements;
   let marca = { nome: '', contato: '', logo: '' }, logoNova = '';
@@ -5226,18 +5477,18 @@ precision mediump float; void main(){}`;
     if (!planta.comodos.some(c => !M.aberto(c))) return avisar('Adicione um cômodo antes de baixar o PDF.');
     for (const k of ['nome', 'local', 'cliente']) fPdf[k].value = dadosPdf[k];
     fPdf.moveis.checked = $('#moveisPlanta').checked;
-    fPdf.casa3d.value = sem3d ? 'nao' : planta.telhado || 'quatro';
+    fPdf.casa3d.checked = !sem3d; fPdf.desenhos.checked = !semDesenhos; fPdf.telhado.value = planta.telhado || 'quatro';
     fPdf.autor.value = marca.nome; fPdf.contato.value = marca.contato; logoNova = marca.logo; $('#notaLogo').textContent = ''; pintarLogo(); $('#marcaPdf').open = !(marca.nome || marca.contato || marca.logo); $('#dlgPdf').showModal();
   };
   $('#fecharPdf').onclick = () => $('#dlgPdf').close();
   $('#formPdf').onsubmit = () => {
     dadosPdf = { nome: fPdf.nome.value, local: fPdf.local.value, cliente: fPdf.cliente.value }; guardar();
     marca = { nome: fPdf.autor.value.trim(), contato: fPdf.contato.value.trim(), logo: logoNova };
-    const tipo = fPdf.casa3d.value; sem3d = tipo === 'nao';
+    const tipo = fPdf.telhado.value; sem3d = !fPdf.casa3d.checked; semDesenhos = !fPdf.desenhos.checked;
     let guardou = true; try { localStorage.setItem(MARCA, JSON.stringify(marca)); } catch (e) { guardou = false; }
     try {
       const vistas = sem3d ? null : fotosPdf(tipo), falta = !sem3d && !vistas ? ' Este aparelho não abriu o 3D, então saiu sem a folha da casa.' : '';
-      baixar(window.PlantaPDF.gerarPDF(planta, { porM2, uf, ...dadosPdf, marca, moveis: fPdf.moveis.checked, casa3d: vistas && { telhado: window.Telhado.TIPOS[tipo], vistas } }), 'application/pdf', window.PlantaPDF.nomeArquivo(dadosPdf.nome));
+      baixar(window.PlantaPDF.gerarPDF(planta, { porM2, uf, ...dadosPdf, marca, moveis: fPdf.moveis.checked, telhado: semDesenhos ? null : tipo, casa3d: vistas && { telhado: window.Telhado.TIPOS[tipo], vistas } }), 'application/pdf', window.PlantaPDF.nomeArquivo(dadosPdf.nome));
       avisar((guardou ? 'PDF gerado. Veja na pasta de downloads.' : 'PDF gerado, mas não consegui guardar sua marca neste aparelho.') + falta);
     } catch (e) { console.error(e); avisar('Não consegui gerar o PDF desta planta.'); }
   };
