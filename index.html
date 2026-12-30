@@ -100,7 +100,7 @@ details{margin-top:16px}summary{cursor:pointer;min-height:32px}
 #tela .com,#tela .abr,#tela .gira{cursor:pointer}#tela .mob{cursor:grab}#tela .mob.sel,#tela .gira{touch-action:none}#tela .mob:focus{outline:none}#tela .mob:focus-visible{stroke:#1d2b26;stroke-width:5}
 #tela .com.sel{cursor:move;touch-action:none}
 #tela .alca,#tela .corte{touch-action:none}#tela .corte:focus{outline:none}#tela .corte:focus-visible circle{stroke:#1d2b26;stroke-width:9}
-.dupla{display:grid;grid-template-columns:1fr 1fr;gap:6px;min-height:0;height:100%}.dupla>div{display:flex;flex-direction:column;min-height:0;min-width:0;text-align:center;font-size:12px;color:var(--suave)}.dupla svg{flex:1;min-height:0;width:100%}
+.dupla{display:grid;grid-template-columns:1fr 1fr;gap:6px;min-height:0;height:100%}.dupla:has(>:nth-child(3)){grid-template-columns:1fr 1fr 1fr}.dupla>div{display:flex;flex-direction:column;min-height:0;min-width:0;text-align:center;font-size:12px;color:var(--suave)}.dupla svg{flex:1;min-height:0;width:100%}
 .cartao .fig:has(.dupla):has(.foto){grid-template-columns:1fr;height:auto}.fig:has(.foto) .dupla{height:230px}.fig:has(.dupla) .foto{height:220px}
 .contas{margin-top:8px}#doAndar .nota{margin:8px 0}#doAndar h2{margin:18px 0 4px}
 .estudio.largo{width:560px;height:360px}.estudio.papel{width:744px;height:456px}
@@ -137,7 +137,7 @@ aside{min-width:0}
 .painel h2{margin:0}
 .painel label{display:block}
 .painel label input,.painel label select{margin-top:4px;width:100%}
-.painel .linha{margin-bottom:12px}
+.painel .linha{margin-bottom:12px}.painel .solto{margin:12px 0}
 .painel h3{font-size:.925rem;margin:14px 0 4px}
 .par{display:flex!important;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
 .painel .par select{width:auto;margin:0}
@@ -201,7 +201,7 @@ dialog::backdrop{background:#1d2b2880}
 <main>
   <section id="dados" class="faixa">
     <h1>Que casa cabe no seu terreno?</h1>
-    <p class="sub">Casa térrea ou com primeiro andar. Informe o lote e os cômodos para comparar jeitos diferentes de organizar a planta.</p>
+    <p class="sub">Casa térrea, com primeiro andar ou com três pisos. Informe o lote e os cômodos para comparar jeitos diferentes de organizar a planta.</p>
     <div class="comecos"><span>Informe o terreno abaixo ou comece por:</span><button type="button" id="verModelos">Modelos prontos</button><button type="button" id="doZero">Desenhar do zero</button></div>
     <form id="form" novalidate>
       <fieldset>
@@ -256,9 +256,10 @@ dialog::backdrop{background:#1d2b2880}
         <div class="escolha" role="radiogroup" aria-labelledby="rAnd">
           <label><input type="radio" name="andares" value="1" checked><span>Só térreo</span></label>
           <label><input type="radio" name="andares" value="2"><span>Com primeiro andar</span></label>
+          <label><input type="radio" name="andares" value="3"><span>Três pisos</span></label>
         </div>
         <div id="doAndar" hidden>
-          <p class="nota">Escolha o que vai em cada andar. Sala, cozinha e garagem ficam no térreo, e a escada fica no mesmo lugar nos dois.</p>
+          <p class="nota">Escolha o que vai em cada andar. Sala, cozinha e garagem ficam no térreo, e a escada fica no mesmo lugar em todos.</p>
           <h2>Térreo</h2>
         </div>
         <div class="contas" id="contas"></div>
@@ -300,6 +301,20 @@ dialog::backdrop{background:#1d2b2880}
           <label><input type="checkbox" name="cimaDeposito"><span>Depósito</span></label>
           <label><input type="checkbox" name="cimaServico"><span>Quarto de serviço</span></label>
           <label><input type="checkbox" name="sacada"><span>Sacada</span></label>
+        </div>
+      </fieldset>
+      <fieldset id="cima2Campos" hidden>
+        <legend>Segundo andar</legend>
+        <div class="contas" id="contasCima2"></div>
+        <p class="rot">Incluir no segundo andar</p>
+        <div class="escolha">
+          <label><input type="checkbox" name="cima2SalaTV"><span>Sala de TV</span></label>
+          <label><input type="checkbox" name="cima2Closet"><span>Closet</span></label>
+          <label><input type="checkbox" name="cima2Escritorio"><span>Escritório</span></label>
+          <label><input type="checkbox" name="cima2Lavanderia"><span>Lavanderia</span></label>
+          <label><input type="checkbox" name="cima2Lavabo"><span>Lavabo</span></label>
+          <label><input type="checkbox" name="cima2Deposito"><span>Depósito</span></label>
+          <label><input type="checkbox" name="cima2Servico"><span>Quarto de serviço</span></label>
         </div>
       </fieldset>
       <fieldset>
@@ -376,7 +391,7 @@ dialog::backdrop{background:#1d2b2880}
       <label class="add"><span class="oculto">Adicionar cômodo</span><select id="adicionar"></select></label>
     </div>
     <div class="mesa">
-      <div class="folha"><div class="modo andares" id="andares" role="group" aria-label="Andar" hidden><button type="button" data-nivel="0">Térreo</button><button type="button" data-nivel="1">Primeiro andar</button></div><div id="faixa" class="faixaP" role="status" hidden></div><b id="dif" class="dif" hidden></b><label class="marca-j" id="movel2d"><input type="checkbox" id="moveisPlanta" checked>Móveis</label><label class="marca-j" id="cortes2d"><input type="checkbox" id="verCortes">Linhas de corte</label><div id="notaCortes" class="faixaP" hidden><p class="nota">Arraste <b>A</b> ou <b>B</b> pelas pontas para escolher onde a casa é cortada no PDF e no DXF.</p><button type="button" id="cortesAuto" disabled>Voltar ao automático</button></div><div id="tela"></div><div id="vazio" hidden><p><b>Terreno vazio</b>Comece pela sala. Os outros cômodos encostam nela.</p><button type="button" class="pri" data-por="sala">Colocar a sala</button></div>
+      <div class="folha"><div class="modo andares" id="andares" role="group" aria-label="Andar" hidden><button type="button" data-nivel="0">Térreo</button><button type="button" data-nivel="1">Primeiro andar</button><button type="button" data-nivel="2">Segundo andar</button></div><div id="faixa" class="faixaP" role="status" hidden></div><b id="dif" class="dif" hidden></b><label class="marca-j" id="movel2d"><input type="checkbox" id="moveisPlanta" checked>Móveis</label><label class="marca-j" id="cortes2d"><input type="checkbox" id="verCortes">Linhas de corte</label><div id="notaCortes" class="faixaP" hidden><p class="nota">Arraste <b>A</b> ou <b>B</b> pelas pontas para escolher onde a casa é cortada no PDF e no DXF.</p><button type="button" id="cortesAuto" disabled>Voltar ao automático</button></div><div id="tela"></div><div id="vazio" hidden><p><b>Terreno vazio</b>Comece pela sala. Os outros cômodos encostam nela.</p><button type="button" class="pri" data-por="sala">Colocar a sala</button></div>
         <div id="tres" hidden>
           <div class="alto3"><div class="modo dentro" role="group" aria-label="Ponto de vista"><button type="button" id="porFora" aria-pressed="true">Por fora</button><button type="button" id="porDentro" aria-pressed="false">Andar por dentro</button></div><button type="button" id="telaCheia">Tela cheia</button></div>
           <div class="palco"><div id="cena"></div>
@@ -447,7 +462,7 @@ dialog::backdrop{background:#1d2b2880}
       <label>Largura (m)<input type="number" name="w" inputmode="decimal" min="0.9" max="8" step="any" required></label>
       <label>Comprimento (m)<input type="number" name="h" inputmode="decimal" min="0.9" max="8" step="any" required></label>
     </div>
-    <label id="rotAndar">Andar<select name="andar"><option value="0">Térreo</option><option value="1">Primeiro andar</option></select></label>
+    <label id="rotAndar">Andar<select name="andar"><option value="0">Térreo</option><option value="1">Primeiro andar</option><option value="2">Segundo andar</option></select></label>
     <label id="rotLiga">Porta para<select name="liga"><option value="livre">Corredor, sala, jantar ou cozinha</option><option value="cozinha">Só a cozinha (despensa)</option><option value="dormir">Só a suíte ou um quarto (closet)</option></select></label>
     <label id="rotCoberto">Paredes<select name="coberto"><option value="">Fechado, com paredes</option><option value="1">Aberto, só com cobertura</option></select></label>
     <label class="marca-j" id="rotJanela"><input type="checkbox" name="janela" checked>Precisa de janela</label>
@@ -576,23 +591,28 @@ dialog::backdrop{background:#1d2b2880}
 
   /* ---------- andares ----------
    * Casa térrea: planta.comodos e planta.ajustes. Com primeiro andar, planta.cima = { comodos, ajustes }, no mesmo terreno e nas mesmas coordenadas.
-   * piso(planta, i) devolve um andar sozinho, com a mesma cara de uma planta térrea. */
+   * Com segundo andar, planta.cima2 tem o mesmo formato. piso(planta, i) devolve um andar sozinho, com a mesma cara de uma planta térrea.
+   * andar: 1 ou 2, fora do térreo. meio: tem andar embaixo e em cima, então a escada chega e continua subindo. */
+  const ANDARES = ['Térreo', 'Primeiro andar', 'Segundo andar'];
+  const nPisos = planta => planta.cima ? planta.cima2 ? 3 : 2 : 1;
+  const parteDe = (planta, i) => i ? i > 1 ? planta.cima2 : planta.cima : planta; // onde ficam os cômodos e os ajustes de cada andar
   const PISO = 300, ESPELHOS = 17, PISADA = 28; // cm de piso a piso; 17 espelhos de 17,6 cm e pisada de 28 cm
   const LANCE_MIN = 80, PISADA_MIN = 25; // mínimos para escada de uso privativo, como em Medianeira (Lei 1100/2022, art. 166)
   const temCima = planta => !!planta.cima;
   function piso(planta, i) {
     if (!planta.cima) return planta;
-    const { cima, ...p } = planta; p.dois = true;
-    return i ? { ...p, andar: 1, comodos: cima.comodos, ajustes: cima.ajustes || {}, baixo: planta.comodos } : p;
+    const { cima, cima2, ...p } = planta, q = parteDe(planta, i); p.dois = true;
+    return i ? { ...p, andar: i, ...(i === 1 && cima2 ? { meio: true } : {}), comodos: q.comodos, ajustes: q.ajustes || {}, baixo: parteDe(planta, i - 1).comodos } : p;
   }
-  const pisos = planta => planta.cima ? [piso(planta, 0), piso(planta, 1)] : [planta];
-  const tudo = planta => planta.cima ? [...planta.comodos, ...planta.cima.comodos] : planta.comodos;
+  const pisos = planta => planta.cima ? Array.from({ length: nPisos(planta) }, (_, i) => piso(planta, i)) : [planta];
+  const tudo = planta => planta.cima ? [...planta.comodos, ...planta.cima.comodos, ...(planta.cima2 ? planta.cima2.comodos : [])] : planta.comodos;
   const escadaDe = planta => planta.comodos.find(c => c.tipo === 'escada');
 
-  // Metade da boca da escada que dá passagem: no térreo, a do lance que sobe; em cima, a do lance que chega.
+  // Parte da boca da escada que dá passagem: no térreo, a metade do lance que sobe; no último andar, a do lance que chega; no andar do meio ('meio'), a boca toda.
+  const bocaDe = p => p.meio ? 'meio' : p.andar ? 1 : 0;
   function meiaBoca(e, andar) {
     const v = e.boca === 'L' || e.boca === 'O', ini = v ? e.y : e.x, t = v ? e.h : e.w, segunda = !!e.inv !== !!andar, meio = ini + t / 2;
-    return { eixo: v ? 'v' : 'h', pos: { N: e.y, S: e.y + e.h, O: e.x, L: e.x + e.w }[e.boca], a: segunda ? meio : ini, b: segunda ? ini + t : meio, meio };
+    return { eixo: v ? 'v' : 'h', pos: { N: e.y, S: e.y + e.h, O: e.x, L: e.x + e.w }[e.boca], ...(andar === 'meio' ? { a: ini, b: ini + t } : { a: segunda ? meio : ini, b: segunda ? ini + t : meio }), meio };
   }
   // Escada em U por dentro das paredes. Cada degrau: retângulo e altura n (em espelhos). O último, n = 17, já é o piso de cima.
   function escada(e) {
@@ -611,6 +631,10 @@ dialog::backdrop{background:#1d2b2880}
     const m = r => [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2], a = ret(0, 0, 0, lance), b = ret(8 * pis + patamar / 2, 8 * pis + patamar / 2, 0, lance), c = ret(8 * pis + patamar / 2, 8 * pis + patamar / 2, larg - lance, larg), d = ret(0, 0, larg - lance, larg);
     return { degraus, lance, pisada: pis, patamar, linha: [a, b, c, d].map(m), espelho: PISO / ESPELHOS };
   }
+  // Setas da escada no desenho: no térreo sobe, no último andar desce; no do meio, cada lance tem a sua, até o patamar.
+  function setas(e, planta) { const l = escada(e).linha; return planta.meio ? [{ texto: 'sobe', linha: [l[0], l[1]] }, { texto: 'desce', linha: [l[3], l[2]] }] : planta.andar ? [{ texto: 'desce', linha: [...l].reverse() }] : [{ texto: 'sobe', linha: l }]; }
+  // Degraus com altura, em cm a partir do piso de onde a escada sai. No térreo o primeiro lance é cheio até o chão; o resto tem 25 cm de espessura.
+  const solidos = (e, k) => { const s = escada(e); return s.degraus.map(d => ({ ...d, z0: k || d.n > 9 ? d.n * s.espelho - 25 : 0, z1: d.n * s.espelho })); };
   const virarX = c => c.boca && (c.boca === 'L' ? { boca: 'O' } : c.boca === 'O' ? { boca: 'L' } : { inv: !c.inv });
   const virarY = c => c.boca && (c.boca === 'N' ? { boca: 'S' } : c.boca === 'S' ? { boca: 'N' } : { inv: !c.inv });
 
@@ -658,7 +682,7 @@ dialog::backdrop{background:#1d2b2880}
   // Parede comum que aceita porta ou vão. A escada só se abre pela boca, na metade do lance daquele andar.
   function trecho(r, s, andar) {
     let c = comum(r, s);
-    for (const e of [r, s]) if (c && e.tipo === 'escada') { const m = meiaBoca(e, andar); const a = Math.max(c.a, m.a), b = Math.min(c.b, m.b), segue = c.a < m.meio - MEIA && c.b > m.meio + MEIA; // segue: o mesmo cômodo acompanha a boca toda, sem parede no meio
+    for (const e of [r, s]) if (c && e.tipo === 'escada') { const m = meiaBoca(e, andar); const a = Math.max(c.a, m.a), b = Math.min(c.b, m.b), segue = andar !== 'meio' && c.a < m.meio - MEIA && c.b > m.meio + MEIA; // segue: o mesmo cômodo acompanha a boca toda, sem parede no meio
       c = m.eixo === c.eixo && m.pos === c.pos && b - a >= Math.max(m.b - m.a - 10, segue ? 77 : 86) ? { ...c, a, b, meio: segue ? m.meio : -1 } : null; }
     return c;
   }
@@ -790,7 +814,7 @@ dialog::backdrop{background:#1d2b2880}
       let feito = !prefs.length;
       for (const t of prefs) {
         const cands = fechados.filter(s => s !== r && s.tipo === t && (!['banhoS', 'extra', 'closet'].includes(r.tipo) || !r.dono || !porId[r.dono] || s.id === r.dono))
-          .map(s => ({ s, seg: trecho(r, s, planta.andar) }))
+          .map(s => ({ s, seg: trecho(r, s, bocaDe(planta)) }))
           .filter(o => o.seg && (aj[chave(r.id, o.s.id)] || {}).modo !== 'nenhuma')
           .sort((p, q) => (q.seg.b - q.seg.a) - (p.seg.b - p.seg.a));
         for (const { s, seg } of cands) {
@@ -814,7 +838,7 @@ dialog::backdrop{background:#1d2b2880}
     for (const k in aj) if (k[0] === 'p' && aj[k].modo && aj[k].modo !== 'nenhuma' && !ligados.has(k)) {
       const [a, b] = k.slice(2).split('|').map(i => porId[i]);
       if (!a || !b || aberto(a) || aberto(b)) continue;
-      const seg = trecho(a, b, planta.andar); if (seg) ligar(a, b, seg, aj[k].modo);
+      const seg = trecho(a, b, bocaDe(planta)); if (seg) ligar(a, b, seg, aj[k].modo);
     }
 
     const ext = {}; for (const r of fechados) ext[r.id] = externos(r, fechados, lote);
@@ -925,21 +949,24 @@ dialog::backdrop{background:#1d2b2880}
 
   const ORDEM_AVISO = { erro: 0, alerta: 1, dica: 2 }, ordenar = l => l.sort((a, b) => ORDEM_AVISO[a.nivel] - ORDEM_AVISO[b.nivel]);
   const notaDe = (n, avisos) => Math.round(lim(n.privacidade * .25 + n.circulacao * .18 + n.ventilacao * .25 + n.dimensoes * .2 + n.economia * .12 - avisos.filter(a => a.nivel === 'erro').length * 8, 0, 100));
-  // Com primeiro andar, soma os dois e confere o que depende de um sobre o outro. Cada aviso diz de que andar é.
+  // Com andares em cima, soma todos e confere o que depende de um sobre o outro. Cada aviso diz de que andar é.
   function analisar(planta, montada) {
     if (!planta.cima) { const a = analisarPiso(planta, montada); a.pisos = [a]; return a; }
-    const vs = pisos(planta), ps = vs.map((p, i) => analisarPiso(p, montada && montada[i])), [t, c] = ps, soma = k => t[k] + c[k], avisos = [...t.avisos.map(a => ({ ...a, andar: 0 }))];
-    for (const a of c.avisos) if (a.id || !avisos.some(b => b.titulo === a.titulo)) avisos.push({ ...a, andar: 1 });
+    const vs = pisos(planta), ps = vs.map((p, i) => analisarPiso(p, montada && montada[i])), [t, ...altos] = ps, soma = k => ps.reduce((s, p) => s + p[k], 0), avisos = [...t.avisos.map(a => ({ ...a, andar: 0 }))];
+    altos.forEach((c, i) => { for (const a of c.avisos) if (a.id || !avisos.some(b => b.titulo === a.titulo)) avisos.push({ ...a, andar: i + 1 }); });
     const util = soma('util'), indice = util ? soma('areaCirc') / util : 0, notas = {};
-    for (const k in t.notas) notas[k] = Math.round(util ? (t.notas[k] * t.util + c.notas[k] * c.util) / util : t.notas[k]);
+    for (const k in t.notas) notas[k] = Math.round(util ? ps.reduce((s, p) => s + p.notas[k] * p.util, 0) / util : t.notas[k]);
     notas.circulacao = Math.round(lim(100 - Math.max(0, indice - .05) * 550, 0, 100));
     if (planta.areaAlvo) notas.economia = Math.round(lim(notas.economia - Math.max(0, util / planta.areaAlvo - 1.1) * 150, 0, 100));
     if (indice > .12) avisos.push({ nivel: 'alerta', titulo: 'Muita circulação', texto: `${(indice * 100).toFixed(0)}% da área útil é só passagem.` });
-    const face = r => ({ x: r.x - MEIA, y: r.y - MEIA, w: r.w + PAREDE, h: r.h + PAREDE }), base = [...t.montada.fechados.map(face), ...t.montada.abertos.filter(coberto).map(face)], alto = c.montada.fechados.map(face), solto = alto.length ? foraDe(alto, base) : 0;
-    if (solto > .5) { notas.economia = Math.max(0, notas.economia - 20); avisos.push({ nivel: 'alerta', andar: 1, titulo: 'Parte do primeiro andar sem apoio embaixo', texto: `${solto.toFixed(1).replace('.', ',')} m² passam das paredes do térreo e ficam no ar. Isso exige vigas em balanço ou pilares.` }); }
-    if (c.util && !t.montada.fechados.some(r => ['banho', 'banhoS', 'lavabo'].includes(r.tipo))) avisos.push({ nivel: 'dica', andar: 0, titulo: 'Térreo sem banheiro', texto: 'A visita precisa subir a escada. Um lavabo no térreo resolve.' });
+    const face = r => ({ x: r.x - MEIA, y: r.y - MEIA, w: r.w + PAREDE, h: r.h + PAREDE }), base = p => [...p.montada.fechados.map(face), ...p.montada.abertos.filter(coberto).map(face)], casa = altos.flatMap(p => p.montada.fechados.map(face)), fora = casa.length ? foraDe(casa, base(t)) : 0;
+    altos.forEach((c, i) => {
+      const alto = c.montada.fechados.map(face), solto = alto.length ? foraDe(alto, base(ps[i])) : 0;
+      if (solto > .5) { notas.economia = Math.max(0, notas.economia - 20); avisos.push({ nivel: 'alerta', andar: i + 1, titulo: `Parte do ${ANDARES[i + 1].toLowerCase()} sem apoio embaixo`, texto: `${solto.toFixed(1).replace('.', ',')} m² passam das paredes do ${ANDARES[i].toLowerCase()} e ficam no ar. Isso exige vigas em balanço ou pilares.` }); }
+    });
+    if (altos.some(c => c.util) && !t.montada.fechados.some(r => ['banho', 'banhoS', 'lavabo'].includes(r.tipo))) avisos.push({ nivel: 'dica', andar: 0, titulo: 'Térreo sem banheiro', texto: 'A visita precisa subir a escada. Um lavabo no térreo resolve.' });
     return { nota: notaDe(notas, avisos), notas, avisos: ordenar(avisos), util, areaCirc: soma('areaCirc'), indice, fechada: soma('fechada'), coberta: soma('coberta'), perimetro: soma('perimetro'),
-      ocupacao: (t.fechada + t.coberta + solto) / (planta.lote.L * planta.lote.P / 1e4), montada: t.montada, pisos: ps };
+      ocupacao: (t.fechada + t.coberta + fora) / (planta.lote.L * planta.lote.P / 1e4), montada: t.montada, pisos: ps };
   }
 
   function analisarPiso(planta, montada) {
@@ -948,8 +975,8 @@ dialog::backdrop{background:#1d2b2880}
     const add = (nivel, titulo, texto, id) => avisos.push({ nivel, titulo, texto, id });
     let priv = 100, circ = 100, vent = 100, dim = 100;
 
-    if (planta.andar && !g.fechados.some(r => r.tipo === 'escada')) { priv = 0; add('erro', 'Primeiro andar sem escada', 'Não há como subir. Tire o primeiro andar e crie de novo.'); }
-    if (g.entrada || planta.andar) for (const id of g.isolados) if (g.porId[id].tipo === 'garagemF') add('dica', nome(id) + ' sem porta para a casa', 'Para entrar em casa é preciso sair dela. Encoste-a na circulação, na lavanderia, na cozinha ou na sala, ou crie uma porta.', id); else if (g.porId[id].tipo === 'escada') { priv -= 40; add('erro', 'Escada sem passagem', 'A boca da escada precisa dar para a circulação ou a sala. Mude a escada de lugar ou vire a boca.', id); } else { priv -= 40; add('erro', nome(id) + ' sem acesso', 'Não há porta que leve até este cômodo. Encoste-o na circulação ou na sala, ou crie uma porta.', id); }
+    if (planta.andar && !g.fechados.some(r => r.tipo === 'escada')) { priv = 0; add('erro', ANDARES[planta.andar] + ' sem escada', `Não há como subir. Tire o ${ANDARES[planta.andar].toLowerCase()} e crie de novo.`); }
+    if (g.entrada || planta.andar) for (const id of g.isolados) if (g.porId[id].tipo === 'garagemF') add('dica', nome(id) + ' sem porta para a casa', 'Para entrar em casa é preciso sair dela. Encoste-a na circulação, na lavanderia, na cozinha ou na sala, ou crie uma porta.', id); else if (g.porId[id].tipo === 'escada') { priv -= 40; add('erro', 'Escada sem passagem', planta.meio ? 'Neste andar a escada chega e continua subindo: a boca inteira precisa dar para o mesmo cômodo, circulação ou sala. Aumente a circulação ou vire a boca.' : 'A boca da escada precisa dar para a circulação ou a sala. Mude a escada de lugar ou vire a boca.', id); } else { priv -= 40; add('erro', nome(id) + ' sem acesso', 'Não há porta que leve até este cômodo. Encoste-o na circulação ou na sala, ou crie uma porta.', id); }
     if (planta.andar) { /* a entrada fica no térreo */ }
     else if (!g.entrada) { priv = 0; add('erro', 'Casa sem porta de entrada', 'A sala precisa ter uma parede livre com pelo menos 0,90 m de passagem.'); }
     else if (g.porId[g.entrada.a].tipo === 'cozinha') { priv -= 25; add('alerta', 'Entrada pela cozinha', 'A sala não tem parede livre para a porta principal, e a visita entra pela cozinha.', g.entrada.a); }
@@ -1100,7 +1127,7 @@ dialog::backdrop{background:#1d2b2880}
     }
     // Lavabo, depósito e quarto de serviço: na ala da cozinha ou junto dos outros cômodos.
     const doServico = [];
-    for (const [k, id, sem] of [['lavabo', 'lv0'], ['deposito', 'dp0', true], ['servico', 'qs0']]) if (pedido[k] && !pedido.pisos) { const c = { id, tipo: k, ...(sem ? { janela: false } : {}) }; if (pedido.andares === 2 || rnd() < .55) blocos.push([c]); else doServico.push(c); }
+    for (const [k, id, sem] of [['lavabo', 'lv0'], ['deposito', 'dp0', true], ['servico', 'qs0']]) if (pedido[k] && !pedido.pisos) { const c = { id, tipo: k, ...(sem ? { janela: false } : {}) }; if (pedido.andares > 1 || rnd() < .55) blocos.push([c]); else doServico.push(c); }
     for (let i = blocos.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [blocos[i], blocos[j]] = [blocos[j], blocos[i]]; }
     const minW = tipos => Math.max(...tipos.map(t => pd[t][1])) + PAREDE;
     const entre = (a, b) => b < a ? null : r5(a + rnd() * (b - a));
@@ -1499,7 +1526,7 @@ dialog::backdrop{background:#1d2b2880}
   function empilhar(cs, y0) { let y = y0; for (const c of cs) { c.y = y; y += c.h; } return y; }
   // Separa o que vai para cada andar.
   function separar(cx) {
-    if (cx.pedido.pisos) return { alto: cx.blocos.filter(b => b.andar), baixo: cx.blocos.filter(b => !b.andar) }; // a pessoa escolheu
+    if (cx.pedido.pisos) return { alto: cx.blocos.filter(b => b.andar === 1), baixo: cx.blocos.filter(b => !b.andar) }; // a pessoa escolheu
     const { blocos, pedido, rnd } = cx, alto = [], baixo = [], dorme = b => b.some(c => DORME.includes(c.tipo));
     const embaixo = pedido.quartoTerreo && (blocos.find(b => b.length === 1 && b[0].tipo === 'quarto') || [...blocos].filter(dorme).sort((a, b) => a.length - b.length)[0]);
     const emCima = blocos.filter(b => dorme(b) && b !== embaixo).some(b => b.some(c => c.tipo === 'quarto')); let banhosBaixo = !emCima ? 9 : embaixo && embaixo.some(c => c.tipo === 'quarto') ? 1 : 0;
@@ -1537,7 +1564,8 @@ dialog::backdrop{background:#1d2b2880}
     const o = Math.min(500, r5(Math.max(150, sobra * (.5 + rnd() * .5)))); return H - o;
   }
   function sobrado(cx, wMax, estreito) {
-    const { alto, baixo } = separar(cx), cima = andarDeCima(cx, alto, wMax, estreito);
+    if (cx.pedido.andares === 3 && !cx.maior) { const q = i => areaPiso(cx.pedido, cx.pd, i), falta = q(2) > q(1) ? 1 : 2; return comSegundo(cx, sobrado({ ...cx, maior: 3 - falta }, wMax, estreito), falta); }
+    const { baixo, ...sep } = separar(cx), alto = cx.maior ? cx.blocos.filter(b => b.andar === cx.maior) : sep.alto, cima = andarDeCima(cx, alto, wMax, estreito);
     for (let i = 0; cima && i < 5; i++) { const r = terreo(cx, cima, baixo, estreito); if (r) return r; } // o andar de cima é o mais difícil de fechar: vale tentar vários térreos para ele
     return null;
   }
@@ -1573,9 +1601,68 @@ dialog::backdrop{background:#1d2b2880}
   }
   // Os cômodos cabem, só pela área e pelo menor lado, em um pedaço de w × h? Evita montar divisões sem chance.
   const cabeArea = (blocos, w, h, pd) => { let s = 0; for (const b of blocos) for (const c of b) { const [ar, min] = pd[medida(c)]; if (min + PAREDE > w) return false; s += (Math.sqrt(ar * 1e4) + PAREDE) ** 2; } return s <= w * h; };
+  const emPe = cx => cx.pedido.andares === 3 ? 'meio' : 1; // boca da escada no primeiro andar: com outro andar em cima, ela dá passagem inteira
+  const juntoDa = (l, ey, we, eh) => [{ tipo: 'escada', boca: 'L', x: 0, y: ey, w: we, h: eh }, ...l.flatMap(([cs, x, y]) => cs.map(k => ({ ...k, x: k.x + x, y: k.y + y })))];
+  // Enche um retângulo (de topo a base, com wc de largura) em volta da escada, que fica na coluna da esquerda.
+  function encher(cx, blocos, { topo, base, wc }, we, ey, eh, sup, boca) {
+    const { rnd, pd } = cx, cheia = [ey - topo > 1, base - ey - eh > 1], h = base - topo, col = b => b.length ? pilha(b, 'v', rnd) : null;
+    if ((cheia[0] && ey - topo < 105) || (cheia[1] && base - ey - eh < 105) || wc - we < 280) return null;
+    const b = [[], [], []]; for (const x of misturar(blocos, rnd)) { let k = Math.floor(rnd() * 3); if (k < 2 && !cheia[k]) k = 2; b[k].push(x); } if (!b[2].length || !!b[0].length !== cheia[0] || !!b[1].length !== cheia[1]) return null;
+    const meio = b[2].slice(), cap = [meio.length > 1 && rnd() < .45 ? [meio.shift()] : [], meio.length > 1 && rnd() < .45 ? [meio.pop()] : []].map(q => q.length ? [pilha(q, 'h', rnd)] : []);
+    const sai = [[dividir(no('v', [...cap[0], no('h', [COR('w'), pilha(meio, 'v', rnd)]), ...cap[1]]), wc - we, h, pd, rnd), we, topo, sup]]; if (!sai[0][0]) return null;
+    if (cheia[0]) sai.push([dividir(col(b[0]), we, ey - topo, pd, rnd), 0, topo, sup]); if (cheia[1]) sai.push([dividir(col(b[1]), we, base - ey - eh, pd, rnd), 0, ey + eh, sup]);
+    return sai.every(q => q[0]) && alcanca(juntoDa(sai, ey, we, eh), boca) ? sai : null;
+  }
+  // Um andar do tamanho que os cômodos pedem, em volta da escada: um hall ao lado dela, com um bloco de cada lado, ou a coluna da escada e um corredor. Não passa de max (topo, base e largura).
+  function emVoltaDaEscada(cx, blocos, max, we, ey, eh, sup) {
+    const { rnd, pd } = cx, W = max.wc, H = max.base - max.topo, alt = (n, w = we) => n ? precisa(n, 'h', w, pd) : 0, folga = v => r5(rnd() * v), entre = (a, b) => a > b ? null : r5(a + rnd() * (b - a));
+    const col = b => b.length ? pilha(b, 'v', rnd) : null, reparte = (l, cheia) => { const b = [[], [], []]; for (const x of misturar(l, rnd)) { let k = Math.floor(rnd() * 3); if (k < 2 && !cheia[k]) k = 2; b[k].push(x); } return b[2].length && !!b[0].length === cheia[0] && !!b[1].length === cheia[1] ? b : null; };
+    const pontas = () => { const p = Math.floor(rnd() * 3); return [p !== 1, p !== 2]; };
+    const b = misturar(blocos, rnd), curto = rnd() < .65 && b.length <= 3; let topo, base, wc, sai = [];
+    if (curto) {
+      const i = b.findIndex(x => x.length === 1 && BANHOS.includes(x[0].tipo)), lado = i >= 0 && b.length > 1 && rnd() < .7 ? b.splice(i, 1)[0] : null; if (b.length > 2) return null;
+      const [n1, n2] = (b.length > 1 ? b : rnd() < .5 ? [b[0], null] : [null, b[0]]).map(x => x && pilha([x], 'h', rnd)), hall = CORREDOR + folga(20), wl = lado ? precisa(folha(lado[0]), 'w', eh, pd) : 0;
+      wc = we + hall + wl; const min = Math.max(...[n1, n2].map(n => n ? precisa(n, 'w', 420, pd) : 0)); if (min > W) return null; wc = Math.min(W, Math.max(wc, min) + folga(40));
+      const h1 = n1 ? alt(n1, wc) + folga(40) : 0, h2 = n2 ? alt(n2, wc) + folga(40) : 0; topo = ey - h1; base = ey + eh + h2; if (topo < max.topo || base > max.base) return null;
+      if (n1) sai.push([dividir(n1, wc, h1, pd, rnd), 0, topo]); if (n2) sai.push([dividir(n2, wc, h2, pd, rnd), 0, ey + eh]);
+      if (lado) sai.push([dividir(folha(lado[0]), wc - we - hall, eh, pd, rnd), we + hall, ey]); sai.push([[{ id: 'h1', tipo: 'corredor', x: 0, y: 0, w: lado ? hall : wc - we, h: eh }], we, ey]); if (!lado && wc - we > 220) return null;
+    } else {
+      const c = reparte(b, pontas()); if (!c) return null; const ct = col(c[0]), cb = col(c[1]), dir = no('h', [COR('w'), pilha(c[2], 'v', rnd)]);
+      wc = Math.min(W, we + precisa(dir, 'w', 700, pd) + folga(120)); const h = Math.max(alt(ct) + eh + alt(cb), alt(dir, wc - we)) + folga(60); if (h > H) return null;
+      const t = ct && cb ? entre(alt(ct), h - eh - alt(cb)) : ct ? h - eh : 0; if (t === null) return null; topo = ey - t; base = topo + h; if (topo < max.topo || base > max.base) return null;
+      if (ct) sai.push([dividir(ct, we, t, pd, rnd), 0, topo]); if (cb) sai.push([dividir(cb, we, base - ey - eh, pd, rnd), 0, ey + eh]); sai.push([dividir(dir, wc - we, h, pd, rnd), we, topo]);
+    }
+    return sai.some(q => !q[0]) ? null : Object.assign(sai.map(q => [...q, sup]), { ret: { topo, base, wc } });
+  }
+  // Casa estreita: cômodos em fila, antes e depois da escada, com o corredor ao lado. O cômodo de cada ponta pode tomar também a largura do corredor.
+  function emFila(cx, blocos, r, we, ey, eh, sup) {
+    const { rnd, pd } = cx, c = r.wc - we, b = misturar(blocos, rnd), k = Math.floor(rnd() * (b.length + 1)), partes = []; let cor = [ey, ey + eh]; if (c < 105) return null;
+    for (const [l, y0, y1, antes] of [[plano(b.slice(0, k)), r.topo, ey, true], [plano(b.slice(k)), ey + eh, r.base, false]]) {
+      if (!l.length) continue; const cs = coluna(l, 0, we, 0, pd), x = cs[antes ? 0 : cs.length - 1]; if (cs.some(q => pd[medida(q)][1] + PAREDE > q.w)) return null;
+      const larga = (DORME.includes(x.tipo) || x.tipo === 'salaTV' || x.tipo === 'escritorio') && rnd() < .85; if (larga) { x.w += c; x.h = alturaDe(medida(x), x.w, pd); }
+      empilhar(cs, 0); if (fimDe(cs) > y1 - y0) return null; esticar(cs, y1 - y0, .55); const h = fimDe(cs), y = antes ? ey - h : y0;
+      cor[antes ? 0 : 1] = larga ? antes ? y + x.h : y + x.y : antes ? y : y + h; partes.push([cs, 0, y, sup]);
+    }
+    partes.push([[{ id: 'h2', tipo: 'corredor', x: 0, y: 0, w: c, h: cor[1] - cor[0] }], we, cor[0], sup]); return partes;
+  }
+  // Banheiro ou apoio com mais de 10 m² só para encher o andar: a planta não serve.
+  const apoioGrande = cs => cs.some(k => [...BANHOS, 'closet', 'lavanderia', 'deposito', 'servico', 'despensa'].includes(k.tipo) && (k.w - PAREDE) * (k.h - PAREDE) > 1e5);
+  // O outro andar de cima, com a escada no mesmo lugar. l: a casa sorteada, com um andar em sup 1. falta 2: põe o segundo andar dentro do contorno do primeiro.
+  // falta 1: o que foi sorteado era o segundo, por ser o maior; o primeiro enche o mesmo retângulo.
+  function comSegundo(cx, l, falta = 2) {
+    if (!l || apoioGrande(l)) return null; const { rnd, pedido, pd } = cx, boca = falta === 1 ? 'meio' : 1, blocos = cx.blocos.filter(b => b.andar === falta), vira = k => ({ ...k, x: k.y, y: k.x, w: k.h, h: k.w }), esc = l.find(c => c.tipo === 'escada'), gira = esc.boca === 'S'; if (!blocos.length) return null;
+    const alto = l.filter(c => c.sup === 1).map(c => gira ? vira(c) : c), e = gira ? vira(esc) : esc, ret = { topo: Math.min(...alto.map(c => c.y)), base: Math.max(...alto.map(c => c.y + c.h)), wc: Math.max(...alto.map(c => c.x + c.w)) };
+    if (Math.min(...alto.map(c => c.x)) !== e.x || !alcanca(alto, falta === 1 ? 1 : 'meio')) return null; // no primeiro andar a escada também continua subindo
+    const x0 = e.x, r = { ...ret, wc: ret.wc - x0 }, cabe = areaPiso(pedido, pd, falta) * 1e4, cheio = falta === 1 || cabe > .62 * r.wc * (r.base - r.topo); let sai = null;
+    const encheu = s => Math.abs(s.flatMap(q => q[0]).reduce((n, k) => n + k.w * k.h, e.w * e.h) - r.wc * (r.base - r.topo)) < 1;
+    for (let i = 0; i < 40 && !sai; i++) { sai = r.wc - e.w < 280 && rnd() < .6 ? emFila(cx, blocos, r, e.w, e.y, e.h, falta) : cheio || rnd() < .25 ? encher(cx, blocos, r, e.w, e.y, e.h, falta, boca) : emVoltaDaEscada(cx, blocos, r, e.w, e.y, e.h, falta); if (sai && (sai.some(q => apoioGrande(q[0])) || !alcanca(juntoDa(sai, e.y, e.w, e.h), boca) || (falta === 1 && !encheu(sai)))) sai = null; } if (!sai) return null;
+    const NOME = ['', 'Circulação do primeiro andar', 'Circulação do segundo andar'], outro = 3 - falta;
+    const novos = [{ ...esc, sup: falta }, ...sai.flatMap(([cs, x, y]) => cs.map(k => { const n = { ...k, ...(k.tipo === 'corredor' ? { id: 'h' + falta, nome: NOME[falta] } : {}), x: k.x + x + x0, y: k.y + y, sup: falta }; return gira ? vira(n) : n; }))];
+    return [...l.map(c => c.sup === 1 ? { ...c, sup: outro, ...(c.tipo === 'corredor' ? { id: 'h' + outro, nome: NOME[outro] } : {}) } : c), ...novos];
+  }
   // Dois andares com o mesmo contorno. A escada fica numa coluna; os outros cômodos se dividem entre acima dela, abaixo dela e a coluna vizinha.
   function andaresIguais(cx, W0, H0) {
-    if (cx.pedido.pisos && areaPiso(cx.pedido, cx.pd, 1) < .85 * areaPiso(cx.pedido, cx.pd, 0)) return andarMenor(cx, W0, H0);
+    if (cx.pedido.pisos && Math.max(...cx.pedido.pisos.slice(1).map((_, i) => areaPiso(cx.pedido, cx.pd, i + 1))) < .85 * areaPiso(cx.pedido, cx.pd, 0)) return andarMenor(cx, W0, H0);
     const { rnd, pd, servico, social } = cx, gira = rnd() < .5, W = gira ? H0 : W0, H = gira ? W0 : H0, { alto, baixo } = separar(cx); if (W < ESCADA_C + CORREDOR + 265) return null; // não cabe a escada inteira, o corredor e um quarto
     const we = r5(ESCADA_C + rnd() * Math.min(130, W - CORREDOR - 265 - ESCADA_C)), wb = W - we, eh = alturaDe('escada', we, pd); if (wb < 280) return null;
     const ponta = Math.floor(rnd() * 3), cheia = [ponta !== 1, ponta !== 2]; // escada no meio da coluna, no começo ou no fim
@@ -1591,7 +1678,7 @@ dialog::backdrop{background:#1d2b2880}
       const corte = t[2].length > 1 ? 1 + Math.floor(rnd() * (t[2].length - 1)) : 0, lado = rnd() < .5 ? 'v' : 'h', o = lado === 'v' ? 'h' : 'v', arvB = corte ? no(lado, [pilha(t[2].slice(0, corte), o, rnd), pilha(t[2].slice(corte), rnd() < .5 ? o : lado, rnd)]) : pilha(t[2], 'v', rnd);
       const partes = [[dividir(arvB, wb, H, pd, rnd), we, 0, 0]], y2 = ey + eh, fz = (n, y, h, sup) => { if (n) partes.push([dividir(n, we, h, pd, rnd), 0, y, sup]); };
       fz(tt, 0, ey, 0); fz(tb, y2, H - y2, 0); if (partes.some(q => !q[0]) || !alcanca([{ tipo: 'escada', boca: 'L', x: 0, y: ey, w: we, h: eh }, ...partes.flatMap(q => bloco(q[0], q[1], q[2]))], 0)) continue;
-      const n0 = partes.length; fz(ct, 0, ey, 1); fz(cb, y2, H - y2, 1); partes.push([cimaB, we, 0, 1]); if (partes.some(q => !q[0]) || !alcanca([{ tipo: 'escada', boca: 'L', x: 0, y: ey, w: we, h: eh }, ...partes.slice(n0).flatMap(q => bloco(q[0], q[1], q[2]))], 1)) continue;
+      const n0 = partes.length; fz(ct, 0, ey, 1); fz(cb, y2, H - y2, 1); partes.push([cimaB, we, 0, 1]); if (partes.some(q => !q[0]) || !alcanca([{ tipo: 'escada', boca: 'L', x: 0, y: ey, w: we, h: eh }, ...partes.slice(n0).flatMap(q => bloco(q[0], q[1], q[2]))], emPe(cx))) continue;
       const esc = { id: 'd0', tipo: 'escada', janela: false, boca: gira ? 'S' : 'L', inv: rnd() < .5, x: 0, y: ey, w: we, h: eh };
       const l = [esc, { ...esc, sup: 1 }, ...partes.flatMap(([cs, x, y, sup]) => cs.map(k => ({ ...k, ...(k.tipo === 'corredor' ? { id: 'h1', nome: 'Circulação de cima' } : {}), x: k.x + x, y: k.y + y, ...(sup ? { sup: 1 } : {}) })))];
       return gira ? l.map(k => ({ ...k, x: k.y, y: k.x, w: k.h, h: k.w })) : l;
@@ -1605,31 +1692,16 @@ dialog::backdrop{background:#1d2b2880}
     const col = b => b.length ? pilha(b, 'v', rnd) : null, entre = (a, b) => a > b ? null : r5(a + rnd() * (b - a));
     const reparte = (l, cheia) => { const b = [[], [], []]; for (const x of misturar(l, rnd)) { let k = Math.floor(rnd() * 3); if (k < 2 && !cheia[k]) k = 2; b[k].push(x); } return b[2].length && !!b[0].length === cheia[0] && !!b[1].length === cheia[1] ? b : null; };
     const pontas = () => { const p = Math.floor(rnd() * 3); return [p !== 1, p !== 2]; };
-    // Em volta da escada: um hall ao lado dela, com um bloco de cada lado, ou a coluna da escada e um corredor.
-    const emVolta = ey => {
-      const b = misturar(alto, rnd), curto = rnd() < .65 && b.length <= 3; let topo, base, wc, sai = [];
-      if (curto) {
-        const i = b.findIndex(x => x.length === 1 && BANHOS.includes(x[0].tipo)), lado = i >= 0 && b.length > 1 && rnd() < .7 ? b.splice(i, 1)[0] : null; if (b.length > 2) return null;
-        const [n1, n2] = (b.length > 1 ? b : rnd() < .5 ? [b[0], null] : [null, b[0]]).map(x => x && pilha([x], 'h', rnd)), hall = CORREDOR + folga(20), wl = lado ? precisa(folha(lado[0]), 'w', eh, pd) : 0;
-        wc = we + hall + wl; const min = Math.max(...[n1, n2].map(n => n ? precisa(n, 'w', 420, pd) : 0)); if (min > W) return null; wc = Math.min(W, Math.max(wc, min) + folga(40));
-        const h1 = n1 ? alt(n1, wc) + folga(40) : 0, h2 = n2 ? alt(n2, wc) + folga(40) : 0; topo = ey - h1; base = ey + eh + h2; if (topo < 0 || base > H) return null;
-        if (n1) sai.push([dividir(n1, wc, h1, pd, rnd), 0, topo]); if (n2) sai.push([dividir(n2, wc, h2, pd, rnd), 0, ey + eh]);
-        if (lado) sai.push([dividir(folha(lado[0]), wc - we - hall, eh, pd, rnd), we + hall, ey]); sai.push([[{ id: 'h1', tipo: 'corredor', x: 0, y: 0, w: lado ? hall : wc - we, h: eh }], we, ey]); if (!lado && wc - we > 220) return null;
-      } else {
-        const c = reparte(b, pontas()); if (!c) return null; const ct = col(c[0]), cb = col(c[1]), dir = no('h', [COR('w'), pilha(c[2], 'v', rnd)]);
-        wc = Math.min(W, we + precisa(dir, 'w', 700, pd) + folga(120)); const h = Math.max(alt(ct) + eh + alt(cb), alt(dir, wc - we)) + folga(60); if (h > H) return null;
-        const t = ct && cb ? entre(alt(ct), h - eh - alt(cb)) : ct ? h - eh : 0; if (t === null) return null; topo = ey - t; base = topo + h; if (topo < 0 || base > H) return null;
-        if (ct) sai.push([dividir(ct, we, t, pd, rnd), 0, topo]); if (cb) sai.push([dividir(cb, we, base - ey - eh, pd, rnd), 0, ey + eh]); sai.push([dividir(dir, wc - we, h, pd, rnd), we, topo]);
-      }
-      return sai.some(q => !q[0]) ? null : sai.map(q => [...q, 1]);
-    };
+    const emVolta = ey => emVoltaDaEscada(cx, alto, { topo: 0, base: H, wc: W }, we, ey, eh, 1);
+    // Se o segundo andar pede mais área, é ele que dá o tamanho; o primeiro enche o mesmo retângulo, para nada ficar sem apoio.
+    const maior2 = cx.pedido.andares === 3 && areaPiso(cx.pedido, pd, 2) > areaPiso(cx.pedido, pd, 1), porBaixo = ey => { const s = emVoltaDaEscada(cx, cx.blocos.filter(b => b.andar === 2), { topo: 0, base: H, wc: W }, we, ey, eh, 2); return s && encher(cx, alto, s.ret, we, ey, eh, 1, 'meio'); };
     for (let i = 0; i < 10; i++) {
       const cheia = pontas(), t = reparte([...baixo, ...servico.map(x => [x]), ...social.map(x => [x])], cheia); if (!t || !cabeArea(t[2], wb, H, pd) || !cabeArea(t[0].concat(t[1]), we, H - eh, pd)) continue;
       const tt = col(t[0]), tb = col(t[1]), ey = !cheia[0] ? 0 : !cheia[1] ? H - eh : entre(alt(tt), H - eh - alt(tb)); if (ey === null || ey < alt(tt) || ey > H - eh - alt(tb)) continue;
       const corte = t[2].length > 1 ? 1 + Math.floor(rnd() * (t[2].length - 1)) : 0, lado = rnd() < .5 ? 'v' : 'h', o = lado === 'v' ? 'h' : 'v', arvB = corte ? no(lado, [pilha(t[2].slice(0, corte), o, rnd), pilha(t[2].slice(corte), rnd() < .5 ? o : lado, rnd)]) : pilha(t[2], 'v', rnd);
       const partes = [[dividir(arvB, wb, H, pd, rnd), we, 0, 0]], y2 = ey + eh; if (tt) partes.push([dividir(tt, we, ey, pd, rnd), 0, 0, 0]); if (tb) partes.push([dividir(tb, we, H - y2, pd, rnd), 0, y2, 0]); const liga = (l, andar) => alcanca([{ tipo: 'escada', boca: 'L', x: 0, y: ey, w: we, h: eh }, ...l.flatMap(([cs, x, y]) => cs.map(k => ({ ...k, x: k.x + x, y: k.y + y })))], andar); if (partes.some(q => !q[0]) || !liga(partes, 0)) continue;
       let cima = null; for (let k = 0; k < 40 && !cima; k++) // o térreo já serve: vale insistir no andar de cima
-        { cima = emVolta(ey); if (cima && !liga(cima, 1)) cima = null; } if (!cima) continue;
+        { cima = maior2 ? porBaixo(ey) : emVolta(ey); if (cima && !liga(cima, emPe(cx))) cima = null; } if (!cima) continue;
       const esc = { id: 'd0', tipo: 'escada', janela: false, boca: gira ? 'S' : 'L', inv: rnd() < .5, x: 0, y: ey, w: we, h: eh };
       const l = [esc, { ...esc, sup: 1 }, ...[...partes, ...cima].flatMap(([cs, x, y, sup]) => cs.map(k => ({ ...k, ...(k.tipo === 'corredor' ? { id: 'h1', nome: 'Circulação de cima' } : {}), x: k.x + x, y: k.y + y, ...(sup ? { sup: 1 } : {}) })))];
       return gira ? l.map(k => ({ ...k, x: k.y, y: k.x, w: k.h, h: k.w })) : l;
@@ -1638,13 +1710,13 @@ dialog::backdrop{background:#1d2b2880}
   }
   function misturar(l, rnd) { const r = l.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; }
   Object.assign(PARTIDOS, {
-    dAndares: { livre: true, andares: 2, corredor: true, nome: 'Primeiro andar', texto: 'Os dois andares têm o mesmo contorno, com a escada alinhada.', gerar: andaresIguais },
-    sobrado: { andares: 2, corredor: true, nome: 'Primeiro andar completo', texto: 'Sala e cozinha embaixo e quartos em cima, dos dois lados de um corredor curto.', gerar: (cx, wMax) => sobrado(cx, wMax, false) },
+    dAndares: { livre: true, andares: 2, corredor: true, nome: 'Primeiro andar', texto: 'Os dois andares têm o mesmo contorno, com a escada alinhada.', texto3: 'Os andares ficam um sobre o outro, com a escada alinhada.', gerar: (cx, W, H) => cx.pedido.andares === 3 ? comSegundo(cx, andaresIguais(cx, W, H)) : andaresIguais(cx, W, H) },
+    sobrado: { andares: 2, corredor: true, nome: 'Primeiro andar completo', texto: 'Sala e cozinha embaixo e quartos em cima, dos dois lados de um corredor curto.', texto3: 'Sala e cozinha embaixo e dois andares em cima, com um corredor curto em cada um.', gerar: (cx, wMax) => sobrado(cx, wMax, false) },
     sobradoE: { andares: 2, corredor: true, nome: 'Primeiro andar estreito', texto: 'Casa de pouca largura: cômodos em fila, com a escada no meio.', gerar: (cx, wMax) => sobrado(cx, Math.min(wMax, 540), true) }
   });
 
   function areaAlvo(pedido, pd) {
-    if (pedido.pisos) return areaPiso(pedido, pd, 0) + areaPiso(pedido, pd, 1);
+    if (pedido.pisos) return pedido.pisos.reduce((s, _, i) => s + areaPiso(pedido, pd, i), 0);
     let a = pd.quarto[0] * (pedido.quartos - pedido.suites) + (pd.suite[0] + pd.banhoS[0]) * pedido.suites + pd.banho[0] * pedido.banhos + pd.sala[0] + pd.cozinha[0];
     if (pedido.jantar) a += pd.jantar[0]; if (pedido.lavanderia) a += pd.lavanderia[0]; if (pedido.escritorio) a += pd.escritorio[0];
     for (const k of ['salaTV', 'lavabo', 'closet', 'despensa', 'deposito', 'servico']) if (pedido[k]) a += pd[k][0];
@@ -1683,14 +1755,14 @@ dialog::backdrop{background:#1d2b2880}
     if (q.suites < q.quartos && !q.banhos) q.banhos = 1;
     if (!q.suites && !q.banhos) q.banhos = 1;
     for (const k of ['salaTV', 'lavabo', 'closet', 'despensa', 'deposito', 'servico']) q[k] = !!p[k];
-    if (Number(p.salas) === 2) q.salaTV = true; delete q.salas; q.andares = Number(p.andares) === 2 ? 2 : 1; q.quartoTerreo = q.andares === 2 && !!p.quartoTerreo && q.quartos > 1; q.sacada = q.andares === 2 && !!p.sacada;
+    if (Number(p.salas) === 2) q.salaTV = true; delete q.salas; q.andares = Number(p.andares) === 3 && Array.isArray(p.pisos) && p.pisos.length === 3 ? 3 : Number(p.andares) >= 2 ? 2 : 1; q.quartoTerreo = q.andares > 1 && !!p.quartoTerreo && q.quartos > 1; q.sacada = q.andares > 1 && !!p.sacada;
     if (q.quartoTerreo && q.quartos - q.suites > 1) q.banhos = Math.max(2, q.banhos); // um banheiro em cada andar
-    if (q.andares === 2 && Array.isArray(p.pisos) && p.pisos.length === 2) { // cômodos escolhidos por andar: os totais saem daqui
+    if (q.andares > 1 && Array.isArray(p.pisos) && p.pisos.length === q.andares) { // cômodos escolhidos por andar: os totais saem daqui
       q.pisos = p.pisos.map(a => { const r = { quartos: Math.round(n(a.quartos, 0, 5, 0)) }; r.suites = Math.round(n(a.suites, 0, r.quartos, 0)); r.banhos = Math.round(n(a.banhos, 0, 3, 0));
         if (r.quartos > r.suites) r.banhos = Math.max(1, r.banhos); for (const k of POR_ANDAR) r[k] = !!a[k]; r.closet = r.closet && r.quartos > 0; return r; });
-      const [t, c] = q.pisos; if (!t.quartos && !c.quartos) { c.quartos = 1; c.banhos = Math.max(1, c.banhos); }
-      if (!t.banhos && !c.banhos && !t.suites && !c.suites) t.banhos = 1;
-      for (const k of ['quartos', 'suites', 'banhos']) q[k] = t[k] + c[k]; for (const k of POR_ANDAR) q[k] = t[k] || c[k]; q.quartoTerreo = t.quartos > 0;
+      const [t, c] = q.pisos, soma = k => q.pisos.reduce((s, a) => s + a[k], 0); if (!soma('quartos')) { c.quartos = 1; c.banhos = Math.max(1, c.banhos); }
+      if (!soma('banhos') && !soma('suites')) t.banhos = 1;
+      for (const k of ['quartos', 'suites', 'banhos']) q[k] = soma(k); for (const k of POR_ANDAR) q[k] = q.pisos.some(a => a[k]); q.quartoTerreo = t.quartos > 0;
     } else delete q.pisos;
     q.garagem = p.garagem === 'fechada' ? 'fechada' : 'aberta';
     q.ladoGaragem = ['varios', 'comodos', 'externo'].includes(p.ladoGaragem) ? p.ladoGaragem : 'varios';
@@ -1701,13 +1773,15 @@ dialog::backdrop{background:#1d2b2880}
     q.circulacao = ['ambos', 'com', 'sem'].includes(p.circulacao) ? p.circulacao : 'ambos';
     q.fundoCasa = ['livre', 'quintal', 'colada'].includes(p.fundoCasa) ? p.fundoCasa : 'livre'; q.gourmet = !!p.gourmet;
     q.extras = (Array.isArray(p.extras) ? p.extras : []).slice(0, EXTRAS).map(e => ({ nome: String(e.nome || '').trim().slice(0, 24) || TIPOS.extra.nome,
-      w: r5(n(e.w, ...EXTRA_LADO, 250)), h: r5(n(e.h, ...EXTRA_LADO, 250)), janela: e.janela !== false, liga: LIGA[e.liga] ? e.liga : 'livre', ...(q.pisos ? { andar: e.andar && e.liga !== 'cozinha' ? 1 : 0 } : {}) }));
+      w: r5(n(e.w, ...EXTRA_LADO, 250)), h: r5(n(e.h, ...EXTRA_LADO, 250)), janela: e.janela !== false, liga: LIGA[e.liga] ? e.liga : 'livre', ...(q.pisos ? { andar: e.andar && e.liga !== 'cozinha' ? Math.min(q.andares - 1, Math.round(n(e.andar, 1, 2, 1))) : 0 } : {}) }));
+    if (q.pisos) for (let i = q.andares - 1; i > 0; i--) if (altoVazio(q, i)) { // andar sem nada sai, e o de cima dele desce
+      q.pisos.splice(i, 1); q.andares--; for (const e of q.extras) if (e.andar > i) e.andar--; }
     if (q.pisos) { for (const e of q.extras) if (e.liga === 'dormir' && !q.pisos[e.andar].quartos) e.liga = 'livre'; // sem quarto nesse andar, a porta vai para a circulação
-      if (altoVazio(q)) { q.andares = 1; delete q.pisos; q.quartoTerreo = q.sacada = false; } }
+      if (q.andares === 1) { delete q.pisos; q.quartoTerreo = q.sacada = false; } }
     return q;
   }
 
-  const altoVazio = q => { const c = q.pisos[1]; return !c.quartos && !c.banhos && !POR_ANDAR.some(k => c[k]) && !q.extras.some(e => e.andar); };
+  const altoVazio = (q, i) => { const c = q.pisos[i]; return !c.quartos && !c.banhos && !POR_ANDAR.some(k => c[k]) && !q.extras.some(e => e.andar === i); };
 
   const larguraUtil = (pedido, pos) => pos === 'ambos' ? pedido.frente - 2 * BORDA : pedido.frente - pedido.recuoLado * (pos === 'solta' ? 2 : 1) - 2 * BORDA;
 
@@ -1734,7 +1808,7 @@ dialog::backdrop{background:#1d2b2880}
     const gLado = aoLado && rnd() < .5 ? wf : 0; // casa à direita da garagem
     const lista = cs.map(c => { const n = { ...c, x: x0 + gLado + (invX ? casaW - c.x - c.w : c.x), y: y0 + (invY ? H - c.y - c.h : c.y) }; if (invX) Object.assign(n, virarX(n)); if (invY) Object.assign(n, virarY(n)); return n; });
     if (pedido.sacada) { // na frente do primeiro andar, em um quarto ou na sala de TV
-      const alto = lista.filter(c => c.sup), f = Math.max(...alto.map(c => c.y + c.h)), ops = alto.filter(c => c.y + c.h === f && [...DORME, 'salaTV'].includes(c.tipo)); if (!ops.length || f + 120 > pedido.fundo) return null;
+      const alto = lista.filter(c => c.sup === 1), f = Math.max(...alto.map(c => c.y + c.h)), ops = alto.filter(c => c.y + c.h === f && [...DORME, 'salaTV'].includes(c.tipo)); if (!ops.length || f + 120 > pedido.fundo) return null;
       const r = ops[Math.floor(rnd() * ops.length)]; lista.push({ id: 'sc0', tipo: 'sacada', sup: 1, x: r.x, y: f, w: r.w, h: 120 });
     }
     const yF = y0 + H - sobre, gEsq = rnd() < .5;
@@ -1752,7 +1826,7 @@ dialog::backdrop{background:#1d2b2880}
     } else if (g) {
       const wg = sobre ? W : GARAGEM_W[pedido.vagas];
       if (wg > pedido.frente || wg < GARAGEM_W[pedido.vagas]) return null; // garagem mais larga que o terreno
-      const vv = pedido.andares === 2 && pedido.varanda && !aoLado ? 220 : 0; // casa de dois andares é estreita: a garagem passa para fora dela e deixa lugar para a varanda
+      const vv = pedido.andares > 1 && pedido.varanda && !aoLado ? 220 : 0; // casa de dois andares é estreita: a garagem passa para fora dela e deixa lugar para a varanda
       const gx = lim(gEsq ? Math.min(x0, x0 + W - vv - wg) : Math.max(x0 + W - wg, x0 + vv), 0, pedido.frente - wg);
       lista.push({ id: 'g0', tipo: 'garagem', x: gx, y: sobre ? yF : encosto(gx, wg), w: wg, h: 500 });
       if (gEsq) livreA = Math.max(livreA, gx + wg); else livreB = Math.min(livreB, gx);
@@ -1829,7 +1903,7 @@ dialog::backdrop{background:#1d2b2880}
   function possiveis(pedido) {
     const posicoes = pedido.posicao === 'varios' ? ['solta', 'esquerda', 'direita'] : [pedido.posicao];
     const serve = k => { if (PARTIDOS[k].encaixe) { if (!pedido.vagas || pedido.ladoGaragem === 'externo') return false; } else if (pedido.ladoGaragem === 'comodos' && pedido.vagas > 0 && pedido.posicao !== 'ambos') return false; return pedido.circulacao === 'ambos' || PARTIDOS[k].corredor === (pedido.circulacao === 'com'); };
-    if (pedido.andares === 2) return { livres: ['dAndares'], posicoes: pedido.posicao === 'varios' && pedido.frente <= PATIO_FRENTE ? [...posicoes, 'ambos'] : posicoes, nomes: ['sobrado', 'sobradoE'] };
+    if (pedido.andares > 1) return { livres: ['dAndares'], posicoes: pedido.posicao === 'varios' && pedido.frente <= PATIO_FRENTE ? [...posicoes, 'ambos'] : posicoes, nomes: ['sobrado', 'sobradoE'] };
     // A casa com pátio ocupa a largura toda do lote: só entra em frente de até 8 m.
     const cabePatio = pedido.frente <= PATIO_FRENTE && ['varios', 'ambos'].includes(pedido.posicao);
     const nomes = Object.keys(PARTIDOS).filter(k => !PARTIDOS[k].andares && !PARTIDOS[k].livre).filter(k => k === 'patio' ? cabePatio : pedido.posicao !== 'ambos').filter(serve);
@@ -1847,7 +1921,7 @@ dialog::backdrop{background:#1d2b2880}
   // Devolve as áreas a tentar, da maior para a menor. Em "maxima", a casa pode chegar a 2,4 vezes a soma dos cômodos (1,7 com dois andares) e as medidas crescem junto.
   function manchas(pedido, alvo, posicoes, pd) {
     const sai = [], maxima = pedido.ocupacao === 'maxima'; if (pedido.ocupacao === 'variar' || pedido.posicao === 'ambos') return sai;
-    const n = pedido.vagas, fechada = n > 0 && pedido.garagem === 'fechada' && pedido.ladoGaragem !== 'externo' && pedido.andares !== 2, dois = pedido.andares === 2, g = n && !dois ? { tipo: fechada ? 'garagemF' : 'garagem', h: fechada ? VAGA.h + PAREDE : 300 } : null;
+    const n = pedido.vagas, fechada = n > 0 && pedido.garagem === 'fechada' && pedido.ladoGaragem !== 'externo' && pedido.andares < 2, dois = pedido.andares > 1, g = n && !dois ? { tipo: fechada ? 'garagemF' : 'garagem', h: fechada ? VAGA.h + PAREDE : 300 } : null;
     const f0 = folgas(pedido, false, 0, null), fe = g ? folgas(pedido, false, 0, g) : f0, garagem = (fechada ? (GARAGEM_W[n] + PAREDE) * g.h : 0);
     const livre = pedido.fundo - (fechada ? fe : f0).total;
     const normal = dois ? [1.3, 1.2, 1.1] : [1.55, 1.45, 1.35, 1.25, 1.15], xs = maxima ? dois ? [1.7, 1.6, 1.5, 1.4, ...normal] : [2.4, 2.25, 2.1, 1.95, 1.8, 1.7, 1.6, 1.5, 1.4].filter(x => x > normal[0]).concat(normal) : normal;
@@ -1867,7 +1941,7 @@ dialog::backdrop{background:#1d2b2880}
   }
   // Com dois andares, os dois têm o mesmo contorno: vale a área do que precisar de mais.
   function maiorAndar(pedido, alvo) {
-    if (pedido.pisos) { const pd = medidasDe(pedido, pedido.padrao); return Math.max(areaPiso(pedido, pd, 0), areaPiso(pedido, pd, 1)); }
+    if (pedido.pisos) { const pd = medidasDe(pedido, pedido.padrao); return Math.max(...pedido.pisos.map((_, i) => areaPiso(pedido, pd, i))); }
     const pd = medidasDe(pedido, pedido.padrao), q = pedido.quartos - pedido.suites - (pedido.quartoTerreo ? 1 : 0), cima = (pd.quarto[0] * q + (pd.suite[0] + pd.banhoS[0]) * pedido.suites + pd.banho[0] * Math.max(0, pedido.banhos - (pedido.quartoTerreo ? 1 : 0)) + (pedido.closet ? pd.closet[0] : 0) + 9) * 1.05;
     return Math.max(cima, alvo - cima);
   }
@@ -1891,11 +1965,11 @@ dialog::backdrop{background:#1d2b2880}
   // Põe a casa sorteada no lote. Devolve null se não couber ou se tiver erro.
   function tentar(pedido, { base, pos, aoLado }, nome, alvo, padrao, rnd) {
     const invY = !PARTIDOS[nome].livre && !base.some(c => c.encaixe) && rnd() < (pedido.gourmet && pedido.fundoCasa !== 'colada' ? .65 : .3), comodos = implantar(base, pedido, pos, rnd() < .5, invY, rnd, aoLado); if (!comodos) return null;
-    nomear(comodos); const altos = comodos.filter(c => c.sup).map(({ sup, ...c }) => c);
-    const planta = { comodos: comodos.filter(c => !c.sup), ...(altos.length ? { cima: { comodos: altos, ajustes: {} } } : {}), lote: { L: pedido.frente, P: pedido.fundo }, partido: nome, invY, posicao: pos, fundoCasa: pedido.fundoCasa, areaAlvo: alvo, ajustes: {}, padrao,
+    nomear(comodos); const [altos, altos2] = [1, 2].map(i => comodos.filter(c => c.sup === i).map(({ sup, ...c }) => c));
+    const planta = { comodos: comodos.filter(c => !c.sup), ...(altos.length ? { cima: { comodos: altos, ajustes: {} } } : {}), ...(altos2.length ? { cima2: { comodos: altos2, ajustes: {} } } : {}), lote: { L: pedido.frente, P: pedido.fundo }, partido: nome, invY, posicao: pos, fundoCasa: pedido.fundoCasa, areaAlvo: alvo, ajustes: {}, padrao,
       recuos: { frente: pedido.recuoFrente, lado: pedido.recuoLado, fundo: pedido.recuoFundo },
       opcoes: { cozinhaAberta: !!pedido.cozinhaAberta, mcmv: !!pedido.mcmv } };
-    const ps = pisos(planta); if (!ps.every((p, i) => alcanca(p.comodos, i))) return null;
+    const ps = pisos(planta); if (!ps.every(p => alcanca(p.comodos, bocaDe(p)))) return null;
     const gs = ps.map(p => montar(p)), ent = gs[0].entrada;
     if (ent && gs[0].porId[ent.a].tipo === 'cozinha' && PARTIDOS[nome].encaixe) for (const lado of ['L', 'O', 'N']) { // a visita entra pela lateral da sala, e não pela cozinha
       const n = montar({ ...planta, ajustes: { entrada: { comodo: 'r0', lado } } }); if (n.entrada && n.entrada.a === 'r0' && n.entrada.lado === lado) { planta.ajustes = { entrada: { comodo: 'r0', lado } }; gs[0] = n; break; }
@@ -1959,7 +2033,7 @@ dialog::backdrop{background:#1d2b2880}
       // Primeiro todas na mesma área do terreno. Se isso não render nem 2 plantas, o contorno da casa pode variar.
       for (const m of areas.length && fixo ? areas : [...areas, null]) { const melhores = {}, nomes = m ? livres : todos;
       // Área fixa em pedido apertado: insiste mais, até ter de onde escolher. Se em duas voltas não saiu nenhuma, não cabe.
-      for (let vez = 0; vez < (m ? 4 : 1) && Object.keys(melhores).length < 15 && (vez < 2 || pedido.andares !== 2 || Object.keys(melhores).length); vez++) for (let k = 0; k < nomes.length; k++) {
+      for (let vez = 0; vez < (m ? 4 : 1) && Object.keys(melhores).length < 15 && (vez < 2 || pedido.andares < 2 || Object.keys(melhores).length); vez++) for (let k = 0; k < nomes.length; k++) {
         const nome = nomes[k]; let achou = 0;
         for (let i = 0; i < amostras * (PARTIDOS[nome].andares ? MAIS_SORTEIOS : m ? Math.max(.4, 4 / nomes.length) : 1); i++) {
           if (i % 50 === 49 && Date.now() - pausa > 40) { const l = Object.values(melhores); yield { feito: k, total: nomes.length, achadas: l.length, primeiras: n => l.sort((a, b) => b.v - a.v).slice(0, n).map(o => o.planta) }; pausa = Date.now(); } // devolve a vez à tela
@@ -2000,9 +2074,9 @@ dialog::backdrop{background:#1d2b2880}
     }
     return sai.sort((a, b) => b.v - a.v).map(o => {
       const p = o.planta, d = PARTIDOS[p.partido];
-      p.titulo = d.nome + (d.livre ? (d.andares ? ', escada ' : /^Quartos/.test(d.nome) ? ', ' : ', quartos ') + ladoDosQuartos(p) : p.invY ? ', sala para o quintal' : '');
-      let menor = false; if (d.andares && d.livre) { const area = l => l.filter(c => !aberto(c)).reduce((s, c) => s + c.w * c.h, 0); menor = area(p.cima.comodos) < .97 * area(p.comodos); }
-      p.texto = (menor ? 'O primeiro andar cobre só parte do térreo, com a escada alinhada.' : p.invY && d.textoInv || d.texto) + ' ' + ondeFica(p);
+      p.titulo = (p.cima2 ? 'Três pisos' + (p.partido === 'sobradoE' ? ', estreito' : '') : d.nome) + (d.livre ? (d.andares ? ', escada ' : /^Quartos/.test(d.nome) ? ', ' : ', quartos ') + ladoDosQuartos(p) : p.invY ? ', sala para o quintal' : '');
+      let menor = false; if (d.andares && d.livre) { const area = l => l.filter(c => !aberto(c)).reduce((s, c) => s + c.w * c.h, 0); menor = !p.cima2 && area(p.cima.comodos) < .97 * area(p.comodos); }
+      p.texto = (menor ? 'O primeiro andar cobre só parte do térreo, com a escada alinhada.' : p.invY && d.textoInv || p.cima2 && d.texto3 || d.texto) + ' ' + ondeFica(p);
       return p;
     });
   }
@@ -2105,6 +2179,7 @@ dialog::backdrop{background:#1d2b2880}
     const n = copiar(planta), g = montar(planta);
     n.comodos.forEach(c => { c.x = n.lote.L - c.x - c.w; Object.assign(c, virarX(c)); });
     if (n.cima) { const e = espelhar(piso(planta, 1)); n.cima = { comodos: e.comodos, ajustes: e.ajustes }; }
+    if (n.cima2) { const e = espelhar(piso(planta, 2)); n.cima2 = { comodos: e.comodos, ajustes: e.ajustes }; }
     if (n.posicao === 'esquerda' || n.posicao === 'direita') n.posicao = n.posicao === 'esquerda' ? 'direita' : 'esquerda';
     const horizontais = new Set([...g.passagens, ...g.janelas].filter(p => p.eixo === 'h').map(p => p.k)), troca = {};
     for (const k in n.ajustes) {
@@ -2165,24 +2240,41 @@ dialog::backdrop{background:#1d2b2880}
   // O que uma casa não pode deixar de ter e ainda não está na planta.
   const faltando = planta => [['sala'], ['cozinha'], ['banho', 'banhoS'], ['quarto', 'suite']].filter(ts => !tudo(planta).some(c => ts.includes(c.tipo))).map(ts => ts[0]);
 
-  // Faz uma edição em um só andar e leva a mudança da escada para o outro. f recebe o andar e devolve { planta } ou { erro }.
+  // Faz uma edição em um só andar e leva a mudança da escada para os outros. f recebe o andar e devolve { planta } ou { erro }.
   function noPiso(planta, i, f) {
     if (!planta.cima) return f(planta);
-    const r = f(i ? piso(planta, 1) : planta); if (!r.planta) return r;
-    const q = i ? { ...copiar(planta), cima: { comodos: r.planta.comodos, ajustes: r.planta.ajustes || {} } } : r.planta, s = sincronizar(q, i); return s.erro ? s : { ...r, planta: s.planta };
+    const r = f(i ? piso(planta, i) : planta); if (!r.planta) return r;
+    const q = i ? { ...copiar(planta), [i > 1 ? 'cima2' : 'cima']: { comodos: r.planta.comodos, ajustes: r.planta.ajustes || {} } } : r.planta, s = sincronizar(q, i); return s.erro ? s : { ...r, planta: s.planta };
   }
   function sincronizar(q, manda) {
-    const e = escadaDe(piso(q, manda)); let v = copiar(piso(q, 1 - manda)); const o = escadaDe(v); if (!e || !o) return { erro: 'escada' };
+    for (let i = 0, t = nPisos(q); i < t; i++) if (i !== manda) { const s = igualar(q, manda, i); if (s.erro) return s; q = s.planta; }
+    return { planta: q };
+  }
+  function igualar(q, manda, outro) {
+    const e = escadaDe(piso(q, manda)); let v = copiar(piso(q, outro)); const o = escadaDe(v); if (!e || !o) return { erro: 'escada' };
     o.boca = e.boca; o.inv = e.inv;
     const d = { O: e.x - o.x, L: e.x + e.w - o.x - o.w, N: e.y - o.y, S: e.y + e.h - o.y - o.h };
     if (d.O === d.L && d.N === d.S) { o.x += d.O; o.y += d.N; v.comodos = ceder(v.comodos, v.lote); if (valida(v.comodos, v.lote)) return { erro: 'escada' }; }
     else for (const lado of ['O', 'L', 'N', 'S']) if (d[lado]) { const r = moverParede(v, o.id, lado, d[lado]); if (r.erro) return { erro: 'escada' }; v = r.planta; }
-    const n = copiar(q); if (manda) n.comodos = v.comodos; else n.cima.comodos = v.comodos;
+    const n = copiar(q); parteDe(n, outro).comodos = v.comodos;
     return { planta: n };
   }
-  // Cria o primeiro andar: põe a escada no melhor lugar do térreo e, em cima, a escada com uma circulação na frente dela.
+  // A escada e uma circulação na frente dela, para começar um andar. base: os cômodos fechados do andar de baixo.
+  function chegadaDe(e, base, lote, nome) {
+    const v = e.boca === 'L' || e.boca === 'O', p = 115, h = v ? { x: e.boca === 'L' ? e.x + e.w : e.x - p, y: e.y, w: p, h: e.h } : { x: e.x, y: e.boca === 'S' ? e.y + e.h : e.y - p, w: e.w, h: p };
+    // A circulação passa da escada para os dois lados, até 1,60 m, enquanto houver casa embaixo.
+    const livre = q => dentro(q, lote) && !foraDe([q], base) && !sobrepoe(q, e);
+    for (const s of [-1, 1]) for (let i = 0; i < 16; i++) { const q = { tipo: 'corredor', ...h }; if (v) { q.h += 10; if (s < 0) q.y -= 10; } else { q.w += 10; if (s < 0) q.x -= 10; } if (!livre(q)) break; Object.assign(h, q); }
+    return { comodos: [{ ...e }, { id: 'h1', tipo: 'corredor', nome, ...h }], ajustes: {} };
+  }
+  // Cria o próximo andar. O primeiro põe a escada no melhor lugar do térreo; o segundo continua a escada que já existe.
   function criarAndar(planta) {
-    if (planta.cima) return { erro: 'mesmo' }; let melhor = null, moveu = false;
+    if (planta.cima2) return { erro: 'mesmo' };
+    if (planta.cima) {
+      const n = copiar(planta), e = escadaDe(piso(n, 1)); if (!e) return { erro: 'escada' }; n.cima2 = chegadaDe(e, n.cima.comodos.filter(c => !aberto(c)), n.lote, 'Circulação do segundo andar');
+      return valida(n.cima2.comodos, n.lote) ? { erro: 'escada' } : { planta: n, id: e.id };
+    }
+    let melhor = null, moveu = false;
     // Primeiro com a casa parada; sem lugar, com a casa chegada para um dos recuos laterais.
     const lado = Math.ceil(((planta.recuos || {}).lado || 0) / 5) * 5 + 10, casa = planta.comodos.filter(c => !aberto(c)), x0 = Math.min(...casa.map(c => c.x)), x1 = Math.max(...casa.map(c => c.x + c.w)), tentativas = [planta];
     for (const dx of [lado - x0, planta.lote.L - lado - x1]) if (dx) { const r = deslocar(planta, dx, 0); if (r.planta) tentativas.push(r.planta); }
@@ -2192,16 +2284,14 @@ dialog::backdrop{background:#1d2b2880}
       const g = montar(r.planta), ok = !g.isolados.includes(r.id) && !g.semAcesso.includes(r.id) && g.entrada; if (ok && (!melhor || r.v > melhor.v)) melhor = { ...r, moveu };
     } }
     if (!melhor) return { erro: 'escada' };
-    const n = melhor.planta, e = n.comodos.find(c => c.id === melhor.id), v = e.boca === 'L' || e.boca === 'O', p = 115;
-    const h = v ? { x: e.boca === 'L' ? e.x + e.w : e.x - p, y: e.y, w: p, h: e.h } : { x: e.x, y: e.boca === 'S' ? e.y + e.h : e.y - p, w: e.w, h: p };
-    // A circulação passa da escada para os dois lados, até 1,60 m, enquanto houver casa embaixo.
-    const base = n.comodos.filter(c => !aberto(c)), livre = q => dentro(q, n.lote) && !foraDe([q], base) && !sobrepoe(q, e);
-    for (const s of [-1, 1]) for (let i = 0; i < 16; i++) { const q = { tipo: 'corredor', ...h }; if (v) { q.h += 10; if (s < 0) q.y -= 10; } else { q.w += 10; if (s < 0) q.x -= 10; } if (!livre(q)) break; Object.assign(h, q); }
-    n.cima = { comodos: [{ ...e }, { id: 'h1', tipo: 'corredor', nome: 'Circulação de cima', ...h }], ajustes: {} };
+    const n = melhor.planta, e = n.comodos.find(c => c.id === melhor.id);
+    n.cima = chegadaDe(e, n.comodos.filter(c => !aberto(c)), n.lote, 'Circulação de cima');
     if (valida(n.cima.comodos, n.lote)) return { erro: 'escada' };
     return { planta: n, id: e.id, moveu: melhor.moveu };
   }
+  // Tira o andar mais alto. Com ele sai a escada, se não houver mais para onde subir.
   function tirarAndar(planta) {
+    if (planta.cima2) { const n = copiar(planta); delete n.cima2; return { planta: n }; }
     const n = copiar(planta), e = escadaDe(n); delete n.cima; n.comodos = n.comodos.filter(c => c !== e);
     if (e) for (const k in n.ajustes) if (k.slice(2).split(/[|:]/).includes(e.id)) delete n.ajustes[k];
     return { planta: n };
@@ -2258,7 +2348,7 @@ dialog::backdrop{background:#1d2b2880}
     return { planta: n, id: melhor.c.id, virado: !!op.virado, livre: melhor.livre, v: melhor.v };
   }
 
-  const api = { arrumar, subtrair, sorteio, ACESSO, paredes, porJanela, solto, ceder, confere, jeito, marca, arranjo, retrato, diferenca, IGUAL, PISO, ESPELHOS, piso, pisos, tudo, temCima, escada, escadaDe, meiaBoca, trecho, noPiso, criarAndar, tirarAndar, foraDe, BANHOS, PORTAO, ehGaragem, VAGA, GARAGEM_W, vagas, EXTRAS, EXTRA_LADO, LIGA, PAREDE, JANELA_DIVISA, TIPOS, PADROES, PARTIDOS, gerar, gerarPassos, fundoMinimo, fundoMinimoPassos, montar, analisar, custo, comPorta, coberto, mudarTerreno, moverParede, espelhar, deslocar, levar, quintal, vazia, faltando, adicionar, valida, comum, sobrepoe, areaInt, menorInt, aberto, copiar, chave, normalizar, r5 };
+  const api = { ANDARES, nPisos, parteDe, bocaDe, setas, solidos, arrumar, subtrair, sorteio, ACESSO, paredes, porJanela, solto, ceder, confere, jeito, marca, arranjo, retrato, diferenca, IGUAL, PISO, ESPELHOS, piso, pisos, tudo, temCima, escada, escadaDe, meiaBoca, trecho, noPiso, criarAndar, tirarAndar, foraDe, BANHOS, PORTAO, ehGaragem, VAGA, GARAGEM_W, vagas, EXTRAS, EXTRA_LADO, LIGA, PAREDE, JANELA_DIVISA, TIPOS, PADROES, PARTIDOS, gerar, gerarPassos, fundoMinimo, fundoMinimoPassos, montar, analisar, custo, comPorta, coberto, mudarTerreno, moverParede, espelhar, deslocar, levar, quintal, vazia, faltando, adicionar, valida, comum, sobrepoe, areaInt, menorInt, aberto, copiar, chave, normalizar, r5 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.Motor = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -2273,22 +2363,22 @@ dialog::backdrop{background:#1d2b2880}
   const chave = a => (a.andar || 0) + a.titulo, soma = l => l.reduce((s, a) => s + PESO[a.nivel], 0);
   const lista = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : l[0];
   const FIXOS = ['corredor', 'escada', 'garagemF'], movel = c => !M.aberto(c) && !FIXOS.includes(c.tipo);
-  const andar = (p, i) => i ? p.cima : p;
   // Copia a planta, muda um andar e esquece as janelas à mão dos cômodos que saíram do lugar.
   function editar(planta, i, f, mudaram = []) {
-    const n = M.copiar(planta), a = andar(n, i); a.ajustes = a.ajustes || {}; if (f(a) === false) return null;
+    const n = M.copiar(planta), a = M.parteDe(n, i); a.ajustes = a.ajustes || {}; if (f(a) === false) return null;
     for (const k in a.ajustes) if ('jx'.includes(k[0]) && mudaram.includes(k.split(':')[1])) delete a.ajustes[k];
     return n;
   }
   const parede = (planta, i, id, lado, d) => { const r = M.noPiso(planta, i, p => M.moverParede(p, id, lado, d)); return r.planta || null; };
+  const NOME = i => M.ANDARES[i].toLowerCase();
   const longe = lado => lado === 'L' || lado === 'S' ? -1 : 1; // sentido que afasta da divisa daquele lado
   const mover = (planta, lado, d) => { const v = longe(lado) * d, r = 'OL'.includes(lado) ? M.deslocar(planta, v, 0) : M.deslocar(planta, 0, v); return r.planta || null; };
   const recuo = (c, lado, lote) => (lado === 'N' ? c.y : lado === 'S' ? lote.P - c.y - c.h : lado === 'O' ? c.x : lote.L - c.x - c.w) - M.PAREDE / 2;
-  // Recua, nos dois andares, as paredes que estão a menos de "min" da divisa.
-  function encolher(planta, lado, min) {
+  // Recua, do andar "de" para cima, as paredes que estão a menos de "min" da divisa.
+  function encolher(planta, lado, min, de = 0) {
     let p = planta;
     for (let volta = 0; volta < 12; volta++) {
-      const l = M.pisos(p).flatMap((v, i) => v.comodos.filter(c => !M.aberto(c)).map(c => ({ c, i, d: recuo(c, lado, p.lote) }))).filter(o => o.d < min - .01).sort((a, b) => a.d - b.d); if (!l.length) return volta ? p : null;
+      const l = M.pisos(p).flatMap((v, i) => v.comodos.filter(c => !M.aberto(c)).map(c => ({ c, i, d: recuo(c, lado, p.lote) }))).filter(o => o.i >= de && o.d < min - .01).sort((a, b) => a.d - b.d); if (!l.length) return volta ? p : null;
       p = parede(p, l[0].i, l[0].c.id, lado, longe(lado) * cima5(min - l[0].d)); if (!p) return null;
     }
     return null;
@@ -2382,9 +2472,10 @@ dialog::backdrop{background:#1d2b2880}
     for (const c of cs) { const lado = encosta(c, r, p, t), ini = c[q] === r[q], fim = c[q] + c[u] === r[q] + r[u]; if (!lado || FIXOS.includes(c.tipo) || ini === fim) continue;
       yield { g: 'corredor', t: `Encurtar ${r.nome} em ${met(c[u])} e aumentar ${c.nome}`, x: 1, p: editar(planta, i, n => { const [h, o] = [r, c].map(k => n.comodos.find(m => m.id === k.id)); o[t] += r[t]; if (lado < 0) o[p] -= r[t]; h[u] -= c[u]; if (ini) h[q] += c[u]; }, [c.id]) }; }
   }
-  // Leva as paredes do andar que ficaram a poucos centímetros do muro até a linha do outro andar.
+  // Leva as paredes do andar que ficaram a poucos centímetros do muro até a linha do andar vizinho.
+  const vizinho = i => i ? i - 1 : 1;
   function alinhar(planta, i, lado) {
-    const casa = v => v.comodos.filter(c => !M.aberto(c)), vs = M.pisos(planta), alvo = Math.min(...casa(vs[1 - i]).map(c => recuo(c, lado, planta.lote))), d = Math.min(...casa(vs[i]).map(c => recuo(c, lado, planta.lote))); if (!(alvo < d)) return null;
+    const casa = v => v.comodos.filter(c => !M.aberto(c)), vs = M.pisos(planta), alvo = Math.min(...casa(vs[vizinho(i)]).map(c => recuo(c, lado, planta.lote))), d = Math.min(...casa(vs[i]).map(c => recuo(c, lado, planta.lote))); if (!(alvo < d)) return null;
     let p = planta; for (let volta = 0; volta < 8; volta++) { const c = casa(M.piso(p, i)).find(c => Math.abs(recuo(c, lado, p.lote) - d) < 1); if (!c) return p; p = parede(p, i, c.id, lado, longe(lado) * (alvo - d)); if (!p) return null; }
     return null;
   }
@@ -2394,7 +2485,7 @@ dialog::backdrop{background:#1d2b2880}
     const n = M.noPiso(planta, i, p => M.adicionar(p, 'lavabo')).planta; if (!n) return;
     for (const c of portas(n, i, M.piso(n, i).comodos.find(c => c.id === r.id), ruins)) if (/^Passar a porta/.test(c.t)) yield { ...c, g: 'lavabo', t: 'Colocar um lavabo para as visitas e ' + c.t[0].toLowerCase() + c.t.slice(1), x: 5 };
   }
-  const noAlto = (planta, c) => planta.cima && planta.cima.comodos.some(o => o.x < c.x + c.w && o.x + o.w > c.x && o.y < c.y + c.h && o.y + o.h > c.y);
+  const noAlto = (planta, c) => planta.cima && M.pisos(planta).slice(1).flatMap(p => p.comodos).some(o => o.x < c.x + c.w && o.x + o.w > c.x && o.y < c.y + c.h && o.y + o.h > c.y);
   // Tira a cobertura do que está em "quais": a garagem vira vaga descoberta; varanda e área gourmet viram deck.
   function semTeto(planta, quais) {
     if (!quais.length || quais.some(c => noAlto(planta, c))) return null; const nomes = quais.map(c => c.nome);
@@ -2409,14 +2500,14 @@ dialog::backdrop{background:#1d2b2880}
 
   function* candidatos(planta, a) {
     const i = a.andar || 0, t = a.titulo, v = M.piso(planta, i), g = M.montar(v), r = a.id && g.porId[a.id], fim = s => t.endsWith(s); let m;
-    if ((m = t.match(/^Casa dentro do recuo (.+)$/))) { const lado = { 'da frente': 'S', 'da esquerda': 'O', 'da direita': 'L', 'do fundo': 'N' }[m[1]]; yield* afastarCasa(planta, lado, planta.recuos[{ N: 'fundo', S: 'frente' }[lado] || 'lado']); if (planta.cima) yield { g: 'alinhar', t: `Aumentar o ${i ? 'primeiro andar até a parede do térreo' : 'térreo até a parede do primeiro andar'}`, p: alinhar(planta, i, lado), x: 1 }; yield* casa(planta); return; }
+    if ((m = t.match(/^Casa dentro do recuo (.+)$/))) { const lado = { 'da frente': 'S', 'da esquerda': 'O', 'da direita': 'L', 'do fundo': 'N' }[m[1]]; yield* afastarCasa(planta, lado, planta.recuos[{ N: 'fundo', S: 'frente' }[lado] || 'lado']); if (planta.cima) yield { g: 'alinhar', t: `Aumentar o ${NOME(i)} até a parede do ${NOME(vizinho(i))}`, p: alinhar(planta, i, lado), x: 1 }; yield* casa(planta); return; }
     if (t === 'Térreo sem banheiro') { for (const tipo of ['lavabo', 'banho']) { const q = M.noPiso(planta, 0, p => M.adicionar(p, tipo)); yield { g: tipo, t: 'Colocar um ' + (tipo === 'lavabo' ? 'lavabo' : 'banheiro') + ' no térreo', p: q.planta, x: 2 }; } return; }
     if (t === 'Muita circulação') { for (const [n, p] of M.pisos(planta).entries()) for (const c of p.comodos) if (c.tipo === 'corredor') { yield* encurtar(planta, n, c); yield* medidas(planta, n, c, [10, 20, 40, 60, 100, 150]); } return; }
     if (t === 'Casa sem porta de entrada' || t === 'Entrada pela cozinha') { for (const c of g.fechados) if (['sala', 'jantar', 'corredor'].includes(c.tipo)) for (const lado of ['S', 'O', 'L', 'N']) yield { g: 'porta', t: `Entrar por ${c.nome}, pela parede ${PAREDE[lado]}`, p: editar(planta, 0, n => { n.ajustes.entrada = { comodo: c.id, lado }; }), x: 0 }; yield* casa(planta); return; }
-    if (t === 'Parte do primeiro andar sem apoio embaixo') {
-      const alto = planta.cima.comodos.filter(c => !M.aberto(c)), base = planta.comodos.filter(c => !M.aberto(c));
-      for (const lado of ['N', 'S', 'O', 'L']) { const d = Math.min(...base.map(c => recuo(c, lado, planta.lote))) - Math.min(...alto.map(c => recuo(c, lado, planta.lote))); if (d > 0) { const min = Math.min(...base.map(c => recuo(c, lado, planta.lote))); yield { g: 'parede', t: `Alinhar o primeiro andar com o térreo no lado ${PAREDE[lado]}`, p: encolher(planta, lado, min), x: 1 };
-        const b = base.find(c => recuo(c, lado, planta.lote) === min); yield { g: 'parede', t: `Aumentar o térreo em ${met(d)} no lado ${PAREDE[lado]}`, p: parede(planta, 0, b.id, lado, -longe(lado) * d), x: 2 }; } }
+    if (fim('sem apoio embaixo')) {
+      const alto = v.comodos.filter(c => !M.aberto(c)), base = M.piso(planta, i - 1).comodos.filter(c => !M.aberto(c));
+      for (const lado of ['N', 'S', 'O', 'L']) { const d = Math.min(...base.map(c => recuo(c, lado, planta.lote))) - Math.min(...alto.map(c => recuo(c, lado, planta.lote))); if (d > 0) { const min = Math.min(...base.map(c => recuo(c, lado, planta.lote))); yield { g: 'parede', t: `Alinhar o ${NOME(i)} com o ${NOME(i - 1)} no lado ${PAREDE[lado]}`, p: encolher(planta, lado, min, i), x: 1 };
+        const b = base.find(c => recuo(c, lado, planta.lote) === min); yield { g: 'parede', t: `Aumentar o ${NOME(i - 1)} em ${met(d)} no lado ${PAREDE[lado]}`, p: parede(planta, i - 1, b.id, lado, -longe(lado) * d), x: 2 }; } }
       return;
     }
     if (/^(Cobertura no recuo da frente|Sacada sobre o recuo da frente|Carro não chega)/.test(t) && planta.recuos) for (const d of [50, 100, 150, 200, 300, 400]) yield { g: 'casa', t: `Mover a casa toda ${met(d)} para o fundo`, p: mover(planta, 'S', d), x: 1 + d / 100 };
@@ -2430,7 +2521,7 @@ dialog::backdrop{background:#1d2b2880}
     if (/com janela para a (garagem|área gourmet)$/.test(t)) { yield* janelas(planta, i, r, g.janelas.filter(j => j.comodo === r.id && j.sombreada)); if (!i) { yield* outraGaragem(planta); const s = semTeto(planta, g.abertos.filter(c => c.tipo === (t.endsWith('garagem') ? 'garagem' : 'gourmet'))); if (s) yield s; } yield* trocas(planta, i, r); yield* arranjos(planta, i, r); return; }
     if ((m = t.match(/ abre para ((?:a|o) .+)$/))) { const ruins = PROIBE[m[1]] || []; yield* portas(planta, i, r, ruins); if (ruins.includes('jantar')) yield* hall(planta, i, r, ruins); yield* comLavabo(planta, i, r, ruins); yield* trocas(planta, i, r); yield* arranjos(planta, i, r); return; }
     if (fim('sem acesso') || fim('sem porta para a casa') || t === 'Escada sem passagem') {
-      if (r.tipo === 'escada') for (const [k, x] of [['boca', 'Virar a entrada da escada'], ['inv', 'Trocar o lado que sobe na escada']]) { const n = M.copiar(planta); for (const e of [M.escadaDe(n), n.cima && M.escadaDe(n.cima)]) if (e) { if (k === 'inv') e.inv = !e.inv; else e.boca = OPOSTO[e.boca]; } yield { g: 'porta', t: x, p: n, x: 1 }; }
+      if (r.tipo === 'escada') for (const [k, x] of [['boca', 'Virar a entrada da escada'], ['inv', 'Trocar o lado que sobe na escada']]) { const n = M.copiar(planta); for (const e of M.tudo(n)) if (e.tipo === 'escada') { if (k === 'inv') e.inv = !e.inv; else e.boca = OPOSTO[e.boca]; } yield { g: 'porta', t: x, p: n, x: 1 }; }
       if (M.aberto(r)) { for (const o of g.fechados) if (M.comum(o, r)) yield { g: 'porta', t: `Abrir uma porta de ${o.nome} para ${r.nome}`, p: editar(planta, i, n => { n.ajustes['f:' + o.id + '|' + r.id] = { modo: 'porta' }; }), x: 0 }; return; }
       yield* portas(planta, i, r, []); if (movel(r)) { yield* trocas(planta, i, r); yield* arranjos(planta, i, r); } return;
     }
@@ -2479,7 +2570,7 @@ dialog::backdrop{background:#1d2b2880}
     const t = a.titulo, casa = M.tudo(planta).filter(c => !M.aberto(c)); if (!casa.length) return '';
     if (t === 'Casa encostada na divisa') { const livre = planta.lote.L - 2 * M.JANELA_DIVISA, larg = Math.max(...casa.map(c => c.x + c.w)) - Math.min(...casa.map(c => c.x)) + M.PAREDE;
       return larg > livre ? `A casa tem ${met(larg)} de largura. Solta dos dois muros, ela só poderia ter ${met(livre)}, e algum cômodo ficaria pequeno. Se a prefeitura permitir encostar, pode deixar assim, com a calha do seu lado.` : 'Se a prefeitura permitir encostar, pode deixar assim, com a calha do seu lado.'; }
-    if (/^Cobertura no recuo/.test(t) && planta.comodos.some(c => M.coberto(c) && noAlto(planta, c))) return 'O primeiro andar passa por cima dessa cobertura, então não dá para deixar a vaga descoberta. Confira na prefeitura se ela aceita, ou gere outras plantas.';
+    if (/^Cobertura no recuo/.test(t) && planta.comodos.some(c => M.coberto(c) && noAlto(planta, c))) return 'O andar de cima passa por cima dessa cobertura, então não dá para deixar a vaga descoberta. Confira na prefeitura se ela aceita, ou gere outras plantas.';
     if (/ abre para (a sala|o jantar)$/.test(t)) return 'Não cabe um hall sem apertar outro cômodo. É só uma questão de privacidade: a casa funciona assim. Se incomodar, gere outras plantas.';
     return '';
   }
@@ -2546,12 +2637,12 @@ dialog::backdrop{background:#1d2b2880}
       `<text x="${cx}" y="${cy - 9}" font-size="33" fill="#41504c" text-anchor="middle"${v ? ` transform="rotate(-90 ${cx} ${cy})"` : ''}>${txt}</text>`;
   }
 
-  // Degraus, linha de subida e, no térreo, o corte que separa o lance que sobe do que passa por cima.
-  function escada(c, andar, mini) {
+  // Degraus, linhas de subida e de descida e, no térreo, o corte que separa o lance que sobe do que passa por cima.
+  function escada(c, planta, mini) {
     const e = M.escada(c), s = ['<g fill="none" stroke="#53635f" stroke-width="' + (mini ? 5 : 2.5) + '" pointer-events="none">'];
-    for (const d of e.degraus) s.push(ret(d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0, !andar && d.n > 9 ? 'stroke-dasharray="9 7"' : ''));
-    if (!mini) {
-      const l = andar ? [...e.linha].reverse() : e.linha, [a, b] = l.slice(-2), k = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+    for (const d of e.degraus) s.push(ret(d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0, !planta.andar && d.n > 9 ? 'stroke-dasharray="9 7"' : ''));
+    if (!mini) for (const { linha: l } of M.setas(c, planta)) {
+      const [a, b] = l.slice(-2), k = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
       s.push(`<path d="M${l.join('L')}" stroke="${TINTA}" stroke-width="3"/><circle cx="${l[0][0]}" cy="${l[0][1]}" r="6" fill="${TINTA}"/><path d="M0,0l-16,-8v16z" fill="${TINTA}" stroke="none" transform="translate(${b}) rotate(${k.toFixed(1)})"/>`);
     }
     return s.join('') + '</g>';
@@ -2572,7 +2663,7 @@ dialog::backdrop{background:#1d2b2880}
     if (planta.baixo) s.push('<g fill="#e3e7e1" stroke="#9aa8a2" stroke-width="' + (mini ? 6 : 4) + '" stroke-dasharray="12 9" pointer-events="none">' + planta.baixo.map(c => ret(c.x, c.y, c.w, c.h, M.aberto(c) ? 'fill="none"' : 'stroke="none"')).join('') + '</g>'); // térreo, por baixo
     for (const c of g.fechados) s.push(ret(c.x, c.y, c.w, c.h, `fill="${M.TIPOS[c.tipo].cor}" data-c="${c.id}" class="com"`));
     s.push(`<g fill="none" stroke="${TINTA}" stroke-width="${T}" pointer-events="none">` + g.fechados.map(c => ret(c.x, c.y, c.w, c.h, '')).join('') + '</g>');
-    for (const c of g.fechados) if (c.tipo === 'escada') s.push(escada(c, planta.andar, mini));
+    for (const c of g.fechados) if (c.tipo === 'escada') s.push(escada(c, planta, mini));
 
     if (op.moveis && !mini) s.push('<g stroke="#66756f" stroke-width="2" stroke-linejoin="round" pointer-events="none">' + op.moveis.map(movel).join('') + '</g>');
 
@@ -2595,7 +2686,7 @@ dialog::backdrop{background:#1d2b2880}
       s.push(`<path d="M0,0l-16,26h32z" fill="#c2412d" transform="translate(${f[0]} ${f[1]}) rotate(${f[2]})" pointer-events="none"/>`);
     }
     for (const c of planta.comodos) if (c.tipo !== 'escada') s.push(rotulo(c, mini, op.moveis, g));
-      else if (!mini) { const [p] = M.escada(c).linha, l = M.escada(c).linha, [e, f] = planta.andar ? [l[3], l[2]] : [p, l[1]], d = [0, 1].map(i => e[i] + (f[i] - e[i]) * .22); s.push(`<text x="${d[0]}" y="${d[1] - 12}" font-size="22" font-weight="650" text-anchor="middle" fill="${TINTA}" pointer-events="none">${planta.andar ? 'desce' : 'sobe'}</text>`); }
+      else if (!mini) for (const { texto, linha: [e, f] } of M.setas(c, planta)) { const d = [0, 1].map(i => e[i] + (f[i] - e[i]) * .22); s.push(`<text x="${d[0]}" y="${d[1] - 12}" font-size="22" font-weight="650" text-anchor="middle" fill="${TINTA}" pointer-events="none">${texto}</text>`); }
 
     if (op.destaque) { const c = planta.comodos.find(c => c.id === op.destaque); if (c) s.push(ret(c.x, c.y, c.w, c.h, 'fill="none" stroke="#0b6b57" stroke-width="26"')); }
 
@@ -2828,7 +2919,7 @@ dialog::backdrop{background:#1d2b2880}
   }
 
   function rotular(p, c, k, X, Y, moveis, g) {
-    const e = M.aberto(c) ? 0 : M.PAREDE, w = (c.w - e) * k, h = (c.h - e) * k, deitar = h > w * 1.6 && w < 17, L = deitar ? h : w, A = deitar ? w : h;
+    const e = M.aberto(c) ? 0 : M.PAREDE, w = (c.w - e) * k, h = (c.h - e) * k, deitar = h > w * 1.6 && (w < 17 || largura(c.nome, 6, true) > w * .92), L = deitar ? h : w, A = deitar ? w : h;
     let tam = Math.min(8.5, 8.5 * L * .92 / Math.max(largura(c.nome, 8.5, true), 12), A * PT / 1.5); if (tam < 3) return;
     let mm = tam / PT; const ls = [[c.nome, tam, true]];
     if (A > mm * 2.7) ls.push([met(c.w - e) + ' × ' + met(c.h - e), tam * .85]);
@@ -2849,9 +2940,10 @@ dialog::backdrop{background:#1d2b2880}
     for (const c of g.fechados) caixa(c, { fill: M.TIPOS[c.tipo].cor });
     for (const c of g.fechados) caixa(c, { stroke: TINTA, lw: T * k });
     for (const c of g.fechados) if (c.tipo === 'escada') {
-      const e = M.escada(c), l = (planta.andar ? [...e.linha].reverse() : e.linha).map(q => [X(q[0]), Y(q[1])]), [a, b] = l.slice(-2), t = Math.atan2(b[1] - a[1], b[0] - a[0]), q = (d, f) => [b[0] + d * Math.cos(t) - f * Math.sin(t), b[1] + d * Math.sin(t) + f * Math.cos(t)];
+      const e = M.escada(c);
       for (const d of e.degraus) p.ret(X(d.x0), Y(d.y0), (d.x1 - d.x0) * k, (d.y1 - d.y0) * k, { stroke: SUAVE, lw: .13, dash: !planta.andar && d.n > 9 ? [.8, .6] : undefined });
-      p.poli(l, { stroke: TINTA, lw: .2 }); p.poli([b, q(-1.8, .8), q(-1.8, -.8)], { fill: TINTA }, true); const n = [1, 0].map((_, i) => l[0][i] + (l[1][i] - l[0][i]) * .22); p.texto(n[0], n[1] - .8, planta.andar ? 'desce' : 'sobe', { tam: 5.5, neg: true, al: 'c' });
+      for (const s of M.setas(c, planta)) { const l = s.linha.map(q => [X(q[0]), Y(q[1])]), [a, b] = l.slice(-2), t = Math.atan2(b[1] - a[1], b[0] - a[0]), q = (d, f) => [b[0] + d * Math.cos(t) - f * Math.sin(t), b[1] + d * Math.sin(t) + f * Math.cos(t)];
+      p.poli(l, { stroke: TINTA, lw: .2 }); p.poli([b, q(-1.8, .8), q(-1.8, -.8)], { fill: TINTA }, true); const n = [1, 0].map((_, i) => l[0][i] + (l[1][i] - l[0][i]) * .22); p.texto(n[0], n[1] - .8, s.texto, { tam: 5.5, neg: true, al: 'c' }); }
     }
     for (const m of moveis) for (const q of simbolos().naPlanta(m)) {
       const e = { stroke: '#66756f', lw: .1, fill: q.c ? '#fcfcf8' : undefined };
@@ -2943,7 +3035,7 @@ dialog::backdrop{background:#1d2b2880}
   // telhado: tipo do telhado (Telhado.TIPOS). Com ele, saem as folhas de cobertura e fachadas. cortes: o mesmo, para as folhas de cortes.
   const FOTO = { w: 186, h: 114 };
   function gerarPDF(planta, { porM2 = 2010, uf = '', nome = '', local = '', cliente = '', marca = {}, casa3d = null, moveis = true, telhado = null, cortes: tlCortes = null, quadro = true, data = new Date() } = {}) {
-    const vs = M.pisos(planta), a = M.analisar(planta), gs = a.pisos.map(q => q.montada), g = gs[0], c = M.custo(a, porM2), p = new Papel(), NOME = ['Térreo', 'Primeiro andar'];
+    const vs = M.pisos(planta), a = M.analisar(planta), gs = a.pisos.map(q => q.montada), g = gs[0], c = M.custo(a, porM2), p = new Papel(), NOME = M.ANDARES;
     if (!g.fechados.length) throw new Error('A planta não tem cômodos.');
     nome = nome.trim() || planta.titulo || 'Planta da casa'; local = local.trim(); cliente = cliente.trim();
     const autor = (marca.nome || '').trim(), contato = (marca.contato || '').trim(); p.logo = lerLogo(marca.logo);
@@ -3108,7 +3200,7 @@ dialog::backdrop{background:#1d2b2880}
         cabe(12); p.texto(MG, y, v.titulo + (vs[1] && v.andar !== undefined ? ' (' + NOME[v.andar].toLowerCase() + ')' : ''), { tam: 9, neg: true, cor: v.nivel === 'erro' ? VERM : v.nivel === 'alerta' ? '#8a5a00' : TINTA }); y += 4.4; par(v.texto); y += 2;
       }
       y += 4; sub('Antes de construir'); y += 3;
-      if (vs[1]) { const e = M.escada(M.escadaDe(planta)); par(`Escada: ${M.ESPELHOS} espelhos de ${(e.espelho).toFixed(1).replace('.', ',')} cm, pisada de ${Math.round(e.pisada)} cm e lances de ${met(e.lance)} m, para ${met(M.PISO)} m de piso a piso. O custo por m² é o mesmo usado em casa térrea; laje, escada e estrutura para dois andares podem custar mais.`); y += 2; }
+      if (vs[1]) { const e = M.escada(M.escadaDe(planta)); par(`Escada: ${M.ESPELHOS} espelhos de ${(e.espelho).toFixed(1).replace('.', ',')} cm, pisada de ${Math.round(e.pisada)} cm e lances de ${met(e.lance)} m, para ${met(M.PISO)} m de piso a piso. O custo por m² é o mesmo usado em casa térrea; laje, escada e estrutura para ${vs[2] ? 'três pisos' : 'dois andares'} podem custar mais.`); y += 2; }
       if (planta.recuos) { const r = planta.recuos; par(`Recuos usados: ${met(r.frente)} m na frente, ${met(r.lado)} m nos lados (menos no muro em que a casa encosta) e ${met(r.fundo)} m no fundo. Confirme os da sua cidade.`); y += 2; }
       par('Este é um estudo preliminar. Não serve para aprovar na prefeitura nem para construir. Estrutura, solo, instalações e código de obras precisam de projeto com responsável técnico (ART ou RRT).');
     }
@@ -3192,7 +3284,7 @@ dialog::backdrop{background:#1d2b2880}
     if (!planta.comodos.some(c => !M.aberto(c))) throw new Error('A planta não tem cômodos.');
     nome = nome.trim() || planta.titulo || 'Planta da casa';
     let h = 0x100; const novo = () => (h++).toString(16).toUpperCase();
-    let dx = 0; // o primeiro andar sai à direita do térreo, no mesmo terreno repetido
+    let dx = 0; // os andares de cima saem à direita do térreo, no mesmo terreno repetido
     const U = v => v / 100, X = x => (x + dx) / 100, Y = y => (P - y) / 100; // no CAD o y cresce para cima; a rua fica embaixo
     const blocos = new Map(), formas = new Map(), MS = novo(), PS = novo(), ESTILO = novo(), PLOT = novo();
     // Cada lista de entidades guarda pares código/valor.
@@ -3238,11 +3330,11 @@ dialog::backdrop{background:#1d2b2880}
     ret('ARQ-TERRENO', 0, 0, L, P); norte();
     for (const m of qd.marcas[andar].map(m => quadros().desviar(m, secoes, 38))) D.texto('ARQ-CODIGO', X(m.x + (m.fora ? m.fora[0] * 20 : 0)), Y(m.y + (m.fora ? m.fora[1] * 20 : 0)), Math.min(.12, m.l * .0022), m.cod, m.deitado ? 90 : 0);
     for (const c of g.fechados) if (c.tipo === 'escada') {
-      const e = M.escada(c), l = (andar ? [...e.linha].reverse() : e.linha).map(q => [X(q[0]), Y(q[1])]), [a, b] = l.slice(-2), t = Math.atan2(b[1] - a[1], b[0] - a[0]);
-      for (const d of e.degraus) ret('ARQ-ESCADA', d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0);
+      for (const d of M.escada(c).degraus) ret('ARQ-ESCADA', d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0);
+      for (const s of M.setas(c, planta)) { const l = s.linha.map(q => [X(q[0]), Y(q[1])]), [a, b] = l.slice(-2), t = Math.atan2(b[1] - a[1], b[0] - a[0]);
       for (let i = 0; i + 1 < l.length; i++) D.linha('ARQ-ESCADA', ...l[i], ...l[i + 1]);
       for (const f of [2.7, -2.7]) D.linha('ARQ-ESCADA', ...b, b[0] + .18 * Math.cos(t + f), b[1] + .18 * Math.sin(t + f));
-      D.texto('ARQ-TEXTO', l[0][0] + (l[1][0] - l[0][0]) * .22, l[0][1] + (l[1][1] - l[0][1]) * .22 + .12, .09, andar ? 'DESCE' : 'SOBE');
+      D.texto('ARQ-TEXTO', l[0][0] + (l[1][0] - l[0][0]) * .22, l[0][1] + (l[1][1] - l[0][1]) * .22 + .12, .09, s.texto.toUpperCase()); }
     }
     for (const v of contornos(g)) D.poli('ARQ-PAREDE', v.map(([x, y]) => [X(x), Y(y)]));
     for (const c of g.abertos) ret(M.solto(c) ? 'ARQ-EXTERNO' : 'ARQ-COBERTURA', c.x, c.y, c.w, c.h);
@@ -3301,7 +3393,7 @@ dialog::backdrop{background:#1d2b2880}
     cota(false, X(0), X(L), Y(0), Y(topo - 50)); cota(true, Y(0), Y(P), X(0), X(esq - 50));
 
     const pe = Math.max(P, perto.S); baixo = Math.max(baixo, pe);
-    D.texto('ARQ-TEXTO', X(L / 2), Y(pe + 50), .2, 'RUA'); D.texto('ARQ-TEXTO', X(L / 2), Y(pe + 120), .2, nome + (planta.dois ? andar ? ' - PRIMEIRO ANDAR' : ' - TÉRREO' : ''));
+    D.texto('ARQ-TEXTO', X(L / 2), Y(pe + 50), .2, 'RUA'); D.texto('ARQ-TEXTO', X(L / 2), Y(pe + 120), .2, nome + (planta.dois ? ' - ' + M.ANDARES[andar].toUpperCase() : ''));
     D.texto('ARQ-TEXTO', X(L / 2), Y(pe + 155), .1, `Estudo preliminar de ${dia}. Não substitui o projeto nem o responsável técnico. Medidas em metros.`);
 
     const e = { x0: X(esq - 90), x1: X(Math.max(L + (giroN === null ? 0 : 200), perto.L) + 50), y0: Y(pe + 200), y1: Y(topo - 90) };
@@ -3396,13 +3488,13 @@ dialog::backdrop{background:#1d2b2880}
   /* ---------- peças: corpos ocupam o chão, livres precisam ficar vazios, caixas são o desenho ---------- */
   const peca = (tipo, l, p, caixas, op = {}) => ({ tipo, l, p, caixas, corpos: [[0, l, 0, p]], livres: op.frente ? [[0, l, p, p + op.frente]] : [], ...op });
 
-  function cama(w, comp, lados) { // lados: 'dois', 'depois' (criado depois da cama) ou 'antes'
-    const e = 50, u = lados === 'depois' ? 0 : e, l = u + w + (lados === 'antes' ? 0 : e), cor = w > 100 ? C.colcha : C.colcha2;
+  function cama(w, comp, lados) { // lados: 'dois', 'depois' (criado depois da cama), 'antes' ou 'sem'
+    const e = 50, u = lados === 'depois' || lados === 'sem' ? 0 : e, l = u + w + (lados === 'antes' || lados === 'sem' ? 0 : e), cor = w > 100 ? C.colcha : C.colcha2;
     const cx = [[u, u + w, 0, 6, 0, 105, C.escura], [u, u + w, 6, comp, 8, 28, C.madeira], [u + 2, u + w - 2, 7, comp - 2, 28, 50, C.lencol], [u + 1, u + w - 1, 62, comp - 1, 28, 54, cor]];
     const n = w > 100 ? 2 : 1, tw = Math.min(62, (w - 16) / n);
     for (let i = 0; i < n; i++) { const m = u + w * (i + .5) / n; cx.push([m - tw / 2, m + tw / 2, 12, 48, 50, 62, C.branco]); }
     const corpos = [[u, u + w, 0, comp]], livres = [[u, u + w, comp, comp + 45]];
-    for (const [tem, a] of [[lados !== 'depois', 3], [lados !== 'antes', u + w + 5]]) if (tem) {
+    for (const [tem, a] of [[u > 0, 3], [l > u + w, u + w + 5]]) if (tem) {
       cx.push([a, a + 42, 0, 36, 0, 50, C.madeira], [a + 15, a + 27, 11, 23, 50, 62, C.metal], [a + 10, a + 32, 6, 28, 62, 82, C.lencol]);
       corpos.push([a, a + 42, 0, 36]); livres.push([a - 3, a + 47, 36, comp]);
     }
@@ -3420,8 +3512,8 @@ dialog::backdrop{background:#1d2b2880}
     return peca('sofá', l, 88, cx, { frente: 45 });
   }
   function tv(l) { const t = Math.min(l - 10, 125), a = (l - t) / 2; return peca('rack', l, 38, [[0, l, 0, 38, 12, 45, C.madeira], [4, l - 4, 4, 34, 0, 12, C.escura], [a, l - a, 2, 7, 80, 80 + t * .57, C.preto]], { alto: true, frente: 45 }); }
-  function mesa(l, porLado) { // mesa solta, com cadeiras nos dois lados compridos
-    const f = 32, p = 80, P = p + 2 * f, cx = [[0, l, f, f + p, 72, 76, C.madeira]];
+  function mesa(l, porLado, p = 80) { // mesa solta, com cadeiras nos dois lados compridos
+    const f = 32, P = p + 2 * f, cx = [[0, l, f, f + p, 72, 76, C.madeira]];
     for (const u of [5, l - 11]) for (const v of [f + 5, f + p - 11]) cx.push([u, u + 6, v, v + 6, 0, 72, C.escura]);
     for (let i = 0; i < porLado; i++) { const m = l * (i + .5) / porLado; for (const [v0, e0] of [[4, 0], [P - 46, P - 4]]) cx.push([m - 21, m + 21, v0, v0 + 42, 42, 46, C.tecido], [m - 21, m + 21, e0, e0 + 4, 46, 90, C.tecido], [m - 18, m + 18, v0 + 4, v0 + 38, 0, 42, C.escura]); }
     return { tipo: 'mesa', l, p: P, caixas: cx, corpos: [[0, l, 0, P]], livres: [], solta: true, n: porLado };
@@ -3445,6 +3537,59 @@ dialog::backdrop{background:#1d2b2880}
     if (l > w + 20) cx.push([w, l - 2, 0, 55, 0, 86, C.branco], [w, l, 0, 58, 86, 90, C.pedra], [l - 60, l - 20, 12, 46, 90, 90.6, C.metal]);
     return peca('churrasqueira', l, 58, cx, { alto: true, frente: 60 });
   }
+  // Só entram quando a pessoa pede.
+  const poltrona = l => peca('poltrona', l, 82, [[0, l, 0, 20, 8, 84, C.tecido], [0, 14, 20, 82, 8, 58, C.tecido], [l - 14, l, 20, 82, 8, 58, C.tecido], [15, l - 15, 20, 82, 12, 44, C.tecido2]], { frente: 40 });
+  const centro = (l, p) => ({ ...peca('mesa de centro', l, p, [[0, l, 0, p, 34, 38, C.madeira], ...[3, l - 8].flatMap(u => [3, p - 8].map(v => [u, u + 5, v, v + 5, 0, 34, C.escura]))]), solta: true });
+  const aparador = l => peca('aparador', l, 40, [[0, l, 0, 38, 12, 82, C.madeira], [4, l - 4, 4, 34, 0, 12, C.escura], [2, l / 2 - 1, 38, 40, 15, 79, C.branco], [l / 2 + 1, l - 2, 38, 40, 15, 79, C.branco]], { frente: 45 });
+  const criado = l => peca('criado-mudo', l, 38, [[0, l, 0, 36, 0, 52, C.madeira], [3, l - 3, 36, 38, 8, 26, C.branco], [3, l - 3, 36, 38, 30, 48, C.branco]], { frente: 35 });
+  const berco = l => peca('berço', l, 70, [[0, l, 0, 3, 10, 95, C.branco], [0, l, 67, 70, 10, 95, C.branco], [0, 3, 3, 67, 10, 95, C.branco], [l - 3, l, 3, 67, 10, 95, C.branco], [3, l - 3, 3, 67, 30, 48, C.lencol]], { frente: 50 });
+  const banheira = (l, p) => peca('banheira', l, p, [[0, l, 0, 7, 0, 56, C.louca], [0, l, p - 7, p, 0, 56, C.louca], [0, 7, 7, p - 7, 0, 56, C.louca], [l - 7, l, 7, p - 7, 0, 56, C.louca], [7, l - 7, 7, p - 7, 0, 14, C.louca], [l / 2 - 2, l / 2 + 2, 2, 12, 56, 72, C.metal]], { frente: 50 });
+  const fogao = l => peca('fogão', l, 62, [[1, l - 1, 0, 60, 4, 88, C.metal], [5, l - 5, 60, 61, 22, 66, C.preto], ...[.28, .72].flatMap(f => [10, 36].map(v => [l * f - 7, l * f + 7, v, v + 14, 88, 90, C.preto]))], { frente: 60 });
+  const balcao = l => peca('balcão', l, 60, [[0, l, 0, 57, 10, 86, C.branco], [0, l, 5, 52, 0, 10, C.preto], [0, l, 0, 60, 86, 90, C.pedra], [l / 2 - 22, l / 2 + 22, 12, 48, 90, 90.6, C.metal], [l / 2 - 2, l / 2 + 2, 4, 8, 90, 104, C.metal], [l / 2 - 2, l / 2 + 2, 8, 24, 101, 104, C.metal]], { frente: 60 });
+
+  /* Catálogo: o que a pessoa pode incluir ou trocar. l e p: medidas [menor, maior] como ela as vê, em cm.
+   * dl e dp: quanto o móvel ocupa além delas (criados da cama, cadeiras da mesa). faz recebe o espaço inteiro. */
+  const CADEIRAS = 64;
+  const CAT = {
+    cama: { nome: 'cama', l: [70, 220], p: [150, 220], dl: n => 50 * n, faz: (l, p, n) => cama(l - 50 * n, p, ['sem', 'depois', 'dois'][n]) },
+    'guarda-roupa': { nome: 'guarda-roupa', l: [60, 400], p: [45, 70], faz: roupeiro }, 'cômoda': { nome: 'cômoda', l: [50, 200], p: [35, 60], faz: comoda },
+    'criado-mudo': { nome: 'criado-mudo', l: [30, 80], p: [30, 55], faz: criado }, 'berço': { nome: 'berço', l: [100, 160], p: [60, 90], faz: berco },
+    'sofá': { nome: 'sofá', l: [120, 400], p: [70, 120], faz: sofa }, poltrona: { nome: 'poltrona', l: [60, 120], p: [65, 110], faz: poltrona },
+    rack: { nome: 'rack de TV', l: [80, 350], p: [28, 60], faz: tv }, 'mesa de centro': { nome: 'mesa de centro', l: [40, 160], p: [40, 120], faz: centro }, aparador: { nome: 'aparador', l: [60, 250], p: [28, 60], faz: aparador },
+    mesa: { nome: 'mesa de jantar', l: [60, 350], p: [60, 130], dp: CADEIRAS, faz: (l, p) => mesa(l, Math.max(1, Math.round(l / 58)), p - CADEIRAS) },
+    bancada: { nome: 'bancada com fogão', l: [120, 600], p: [50, 80], faz: pia }, 'balcão': { nome: 'balcão com pia', l: [60, 500], p: [50, 80], faz: balcao }, 'fogão': { nome: 'fogão', l: [48, 100], p: [50, 75], faz: fogao }, geladeira: { nome: 'geladeira', l: [48, 130], p: [55, 90], faz: geladeira },
+    vaso: { nome: 'vaso', l: [40, 80], p: [55, 80], faz: vaso }, 'lavatório': { nome: 'lavatório', l: [40, 220], p: [30, 65], faz: lavatorio }, box: { nome: 'box', l: [70, 220], p: [70, 220], faz: (l, p) => chuveiro(l, p, false) }, banheira: { nome: 'banheira', l: [120, 220], p: [65, 160], faz: banheira },
+    'máquina de lavar': { nome: 'máquina de lavar', l: [45, 90], p: [45, 90], faz: maquina }, tanque: { nome: 'tanque', l: [40, 100], p: [40, 70], faz: tanque },
+    escrivaninha: { nome: 'escrivaninha', l: [70, 260], p: [45, 80], dp: 40, faz: mesaTrab }, estante: { nome: 'estante', l: [40, 400], p: [20, 60], faz: estante }, churrasqueira: { nome: 'churrasqueira', l: [80, 400], p: [50, 80], faz: churrasqueira }
+  };
+  // Muda as medidas de uma peça pronta, sem mexer na altura. O espaço de uso na frente continua do mesmo tamanho.
+  function esticar(v, l, p) {
+    if (v.l === l && v.p === p) return v; const a = l / v.l, b = p / v.p;
+    return { ...v, l, p, base: v, caixas: v.caixas.map(([c, d, e, f, ...r]) => [c * a, d * a, e * b, f * b, ...r]), corpos: v.corpos.map(([c, d, e, f]) => [c * a, d * a, e * b, f * b]), livres: v.livres.map(([c, d, e, f]) => [c * a, d * a, e * b, e * b + f - e]) };
+  }
+  // Peça de qualquer medida aceita, ou nulo. l e p: espaço inteiro. n: criados da cama.
+  function fabricar(tipo, l, p, n) {
+    const t = Object.hasOwn(CAT, tipo) && CAT[tipo]; if (!t) return null; if (t.dl) n = n || 0; else n = undefined;
+    const L = l - (t.dl ? t.dl(n) : 0), P = p - (t.dp || 0); if (!(L >= t.l[0] && L <= t.l[1] && P >= t.p[0] && P <= t.p[1])) return null;
+    const v = esticar(t.faz(l, p, n), l, p); return n === undefined ? v : { ...v, criados: n };
+  }
+  const criados = v => v.tipo === 'cama' ? v.corpos.length - 1 : undefined;
+  // Medidas como a pessoa as vê, e os limites de cada uma.
+  function medidas(v) { const t = CAT[v.tipo], n = criados(v); return { l: Math.round(v.l - (t.dl ? t.dl(n) : 0)), p: Math.round(v.p - (t.dp || 0)), n, lims: { l: t.l, p: t.p } }; }
+  const espaco = ({ tipo, l, p, n = 0 }) => { const t = CAT[tipo]; return [tipo, l + (t.dl ? t.dl(n) : 0), p + (t.dp || 0), t.dl ? n : undefined]; };
+  // Modelos prontos: [grupo, nome, tipo, largura, profundidade, criados]. As medidas são as mais comuns nas lojas.
+  const MODELOS = [
+    ['Quarto', 'Cama de solteiro', 'cama', 90, 190, 1], ['Quarto', 'Cama de viúva', 'cama', 128, 188, 1], ['Quarto', 'Cama de casal', 'cama', 138, 190, 2], ['Quarto', 'Cama queen', 'cama', 158, 200, 2], ['Quarto', 'Cama king', 'cama', 193, 203, 2],
+    ['Quarto', 'Berço', 'berço', 130, 70], ['Quarto', 'Criado-mudo', 'criado-mudo', 45, 38], ['Quarto', 'Cômoda', 'cômoda', 100, 42], ['Quarto', 'Guarda-roupa 2 portas', 'guarda-roupa', 90, 59], ['Quarto', 'Guarda-roupa 4 portas', 'guarda-roupa', 180, 59], ['Quarto', 'Guarda-roupa 6 portas', 'guarda-roupa', 270, 59],
+    ['Sala', 'Sofá de 2 lugares', 'sofá', 160, 88], ['Sala', 'Sofá de 3 lugares', 'sofá', 210, 88], ['Sala', 'Sofá de 4 lugares', 'sofá', 270, 95], ['Sala', 'Poltrona', 'poltrona', 82, 82], ['Sala', 'Rack de TV', 'rack', 160, 38], ['Sala', 'Mesa de centro', 'mesa de centro', 90, 55], ['Sala', 'Aparador', 'aparador', 140, 40],
+    ['Sala', 'Mesa de 2 lugares', 'mesa', 70, 70], ['Sala', 'Mesa de 4 lugares', 'mesa', 120, 80], ['Sala', 'Mesa de 6 lugares', 'mesa', 160, 80], ['Sala', 'Mesa de 8 lugares', 'mesa', 220, 100],
+    ['Cozinha', 'Bancada com fogão', 'bancada', 200, 61], ['Cozinha', 'Balcão com pia', 'balcão', 120, 60], ['Cozinha', 'Fogão', 'fogão', 60, 62], ['Cozinha', 'Geladeira', 'geladeira', 72, 70], ['Cozinha', 'Geladeira de 2 portas', 'geladeira', 92, 75],
+    ['Banheiro', 'Vaso', 'vaso', 60, 64], ['Banheiro', 'Lavatório', 'lavatório', 60, 46], ['Banheiro', 'Box', 'box', 100, 85], ['Banheiro', 'Banheira', 'banheira', 160, 75],
+    ['Outros', 'Escrivaninha', 'escrivaninha', 120, 60], ['Outros', 'Estante', 'estante', 90, 32], ['Outros', 'Máquina de lavar', 'máquina de lavar', 62, 65], ['Outros', 'Tanque', 'tanque', 52, 50], ['Outros', 'Churrasqueira', 'churrasqueira', 150, 58]
+  ].map(([grupo, nome, tipo, l, p, n]) => ({ grupo, nome, tipo, l, p, ...(n === undefined ? {} : { n }) }));
+  const GRUPO = { sala: 'Sala', salaTV: 'Sala', jantar: 'Sala', cozinha: 'Cozinha', gourmet: 'Cozinha', despensa: 'Outros', deposito: 'Outros', escritorio: 'Outros', lavanderia: 'Outros', banho: 'Banheiro', banhoS: 'Banheiro', lavabo: 'Banheiro', varanda: 'Sala', sacada: 'Sala' };
+  const modelosPara = c => { const g = GRUPO[c.tipo] || 'Quarto'; return [...MODELOS.filter(m => m.grupo === g), ...MODELOS.filter(m => m.grupo !== g)]; };
+
   const camaCasal = w => ['dois', 'depois', 'antes'].map(l => cama(w, w > 150 ? 200 : 190, l)), camaSolt = ['depois', 'antes'].map(l => cama(90, 190, l));
   const BOX = [[120, 90], [120, 80], [90, 120], [100, 85], [90, 90], [85, 100], [80, 90], [90, 80], [80, 80]].flatMap(([l, p]) => [chuveiro(l, p, false), chuveiro(l, p, true)]);
   // Em cada cômodo: lista de móveis em ordem de importância, cada um com os tamanhos aceitos, do melhor ao menor.
@@ -3466,6 +3611,9 @@ dialog::backdrop{background:#1d2b2880}
   LISTAS.despensa = LISTAS.deposito = () => [{ nome: 'prateleira', v: [150, 120, 90, 60].map(estante) }];
   LISTAS.servico = () => [{ nome: 'cama', v: camaSolt }, { nome: 'guarda-roupa', v: [120, 90].map(roupeiro) }];
   LISTAS.gourmet = () => [{ nome: 'churrasqueira', v: [churrasqueira(200), churrasqueira(150), churrasqueira(90)] }, { nome: 'mesa', v: [mesa(160, 3), mesa(120, 2), mesa(80, 1)] }];
+
+  const MAX = 12, itensDe = c => LISTAS[c.tipo] ? LISTAS[c.tipo](true) : []; // MAX: móveis por cômodo, o mesmo limite do link
+  const aceita = c => c.tipo !== 'escada' && c.tipo !== 'vagaD' && !M.ehGaragem(c); // escada e carros não dividem lugar com móvel
 
   /* ---------- geometria ---------- */
   const LADOS = ['N', 'S', 'O', 'L'], OPOSTO = { N: 'S', S: 'N', O: 'L', L: 'O' };
@@ -3527,7 +3675,7 @@ dialog::backdrop{background:#1d2b2880}
 
   const cruza = (ts, a, b) => ts.some(([c, d]) => a < d - .01 && b > c + .01);
   function candidatos(k, v, postos) {
-    const sai = [], sofaP = postos.find(o => o.tipo === 'sofá');
+    const sai = [], sofaP = postos.find(o => o.tipo === 'sofá'), camaP = postos.find(o => o.tipo === 'cama');
     for (const lado of LADOS) {
       const comp = lado === 'N' || lado === 'S' ? k.W : k.H, fundo = k.W + k.H - comp;
       if (v.l > comp + .01 || v.p > fundo + .01) continue;
@@ -3548,6 +3696,8 @@ dialog::backdrop{background:#1d2b2880}
         else if (v.tipo === 'sofá') n = porta * .1 - (jan ? 10 : 0) - Math.abs(u + v.l / 2 - comp / 2) * .12 - Math.max(0, fundo - 420) * .1 - (cruza(k.vaos[OPOSTO[lado]], u, u + v.l) ? 60 : 0);
         else if (v.tipo === 'rack') { if (!sofaP || lado !== OPOSTO[sofaP.lado]) n = -300; else n = -Math.abs(u + v.l / 2 - sofaP.u - sofaP.v.l / 2); }
         else if (v.tipo === 'mesa') { const cs = k.c.tipo !== 'sala', cx = (q.corpos[0].x0 + q.corpos[0].x1) / 2, cy = (q.corpos[0].y0 + q.corpos[0].y1) / 2; n = cs ? -Math.hypot(cx - (k.R.x0 + k.R.x1) / 2, cy - (k.R.y0 + k.R.y1) / 2) : Math.min(200, ...postos.map(o => Math.hypot(cx - (o.corpos[0].x0 + o.corpos[0].x1) / 2, cy - (o.corpos[0].y0 + o.corpos[0].y1) / 2))) * .5 + porta * .1; }
+        else if (v.tipo === 'mesa de centro') { const s = sofaP && ret(k.R, sofaP.lado, sofaP.u, sofaP.u + sofaP.v.l, sofaP.afast + sofaP.v.p + 45, sofaP.afast + sofaP.v.p + 45 + v.p), b = q.corpos[0]; n = s ? -Math.hypot((b.x0 + b.x1 - s.x0 - s.x1) / 2, (b.y0 + b.y1 - s.y0 - s.y1) / 2) - ((lado === 'N') === (sofaP.lado === 'N' || sofaP.lado === 'S') ? 0 : 200) : porta * .1; }
+        else if (v.tipo === 'criado-mudo' && camaP) n = -Math.hypot((q.corpos[0].x0 + q.corpos[0].x1 - camaP.corpos[0].x0 - camaP.corpos[0].x1) / 2, (q.corpos[0].y0 + q.corpos[0].y1 - camaP.corpos[0].y0 - camaP.corpos[0].y1) / 2) - (lado === camaP.lado ? 0 : 100);
         else if (v.tipo === 'churrasqueira') n = porta * .1 - canto * .15;
         else if (v.tipo === 'bancada') n += jan ? 40 : 0;
         else if (v.tipo === 'box') n = porta * .3;
@@ -3565,17 +3715,24 @@ dialog::backdrop{background:#1d2b2880}
 
   /* ---------- arrumação da pessoa ----------
    * Ao mexer em um móvel, o cômodo inteiro fica guardado em ajustes['m:' + id] = { tipo, l: [[tipo, l, p, virada, lado, u, afast], ...] }.
+   * Cama do catálogo leva mais um número: quantos criados. Peça que não está na lista do cômodo é feita na medida por fabricar().
    * As medidas são a partir das paredes, para a arrumação acompanhar o cômodo. Os outros cômodos continuam automáticos. */
   const chaveCaixas = v => v.caixas.map(q => q.map(n => typeof n === 'number' ? Math.round(n * 100) / 100 || 0 : n).join()).sort().join('|');
   // A mesma peça vista no espelho; se ela for igual dos dois lados, ou já existir assim na lista, vale a pronta.
   function virada(v, prontas = []) {
-    if (v.orig) return v.orig;
+    if (v.orig) return v.orig; if (v.criados !== undefined) prontas = [];
     const f = ([a, b, ...r]) => [v.l - b, v.l - a, ...r], n = { ...v, caixas: v.caixas.map(f), corpos: v.corpos.map(f), livres: v.livres.map(f), orig: v }; if (v.eixoU !== undefined) n.eixoU = v.l - v.eixoU;
     const k = chaveCaixas(n); return [v, ...prontas].find(o => o.tipo === v.tipo && o.l === v.l && o.p === v.p && chaveCaixas(o) === k) || n;
   }
   const daLista = (itens, t, l, p) => { for (const it of itens) { const v = it.v.find(v => v.tipo === t && v.l === l && v.p === p); if (v) return { it, v }; } return null; };
-  const anotar = (itens, q) => { const a = daLista(itens, q.v.tipo, q.v.l, q.v.p); return [q.v.tipo, q.v.l, q.v.p, a && chaveCaixas(a.v) !== chaveCaixas(q.v) ? 1 : 0, q.lado, Math.round(q.u * 10) / 10, Math.round(q.afast * 10) / 10]; };
-  function guardada(planta, c) { const a = (planta.ajustes || {})['m:' + c.id]; return a && a.tipo === c.tipo && LISTAS[c.tipo] && Array.isArray(a.l) ? a : null; }
+  // A peça como foi guardada, antes de virar. nome: o da lista do cômodo; cama do catálogo, pela largura.
+  function modelo(itens, livres, t, l, p, n) {
+    const a = n === undefined && (daLista(livres, t, l, p) || daLista(itens, t, l, p)); if (a) return { ...a, nome: a.it.nome || t };
+    const v = fabricar(t, l, p, n); if (!v) return null; const it = itens.find(x => x.v[0].tipo === t);
+    return { v, it: { v: [] }, nome: t === 'cama' ? 'cama de ' + (l - 50 * v.criados >= 120 ? 'casal' : 'solteiro') : it && it.nome || CAT[t].nome };
+  }
+  const anotar = (itens, q) => { const { tipo, l, p, criados: n } = q.v, a = modelo(itens, itens, tipo, l, p, n); return [tipo, l, p, a && chaveCaixas(a.v) !== chaveCaixas(q.v) ? 1 : 0, q.lado, Math.round(q.u * 10) / 10, Math.round(q.afast * 10) / 10, ...(n === undefined ? [] : [n])]; };
+  function guardada(planta, c) { const a = (planta.ajustes || {})['m:' + c.id]; return a && a.tipo === c.tipo && aceita(c) && Array.isArray(a.l) ? a : null; }
 
   // O que nunca pode: sair do cômodo, tapar porta ou ficar por cima de outro móvel.
   const pode = (k, q, outros) => q.corpos.every(r => dentro(r, k.R) && !k.zonas.some(z => bate(r, z)) && !outros.some(o => o.corpos.some(s => bate(r, s))));
@@ -3589,10 +3746,10 @@ dialog::backdrop{background:#1d2b2880}
   }
   // Põe a arrumação guardada no cômodo de agora. Se uma parede ou porta mudou, o móvel atingido vai para o lugar livre mais perto.
   function repor(k, c, a) {
-    const itens = LISTAS[c.tipo](true), postos = [], falta = [], resto = [], usados = new Set();
-    a.l.forEach(([t, l, p, vir, lado, u, afast], i) => {
-      const d = daLista(itens.filter(x => !usados.has(x)), t, l, p) || daLista(itens, t, l, p); if (!d) return; usados.add(d.it);
-      const v = vir ? virada(d.v, d.it.v) : d.v, nome = d.it.nome || t, q = por(k, v, lado, u, afast);
+    const itens = itensDe(c), postos = [], falta = [], resto = [], usados = new Set();
+    a.l.forEach(([t, l, p, vir, lado, u, afast, n], i) => {
+      const d = modelo(itens, itens.filter(x => !usados.has(x)), t, l, p, n); if (!d) return; usados.add(d.it);
+      const v = vir ? virada(d.v, d.it.v) : d.v, { nome } = d, q = por(k, v, lado, u, afast);
       if (pode(k, q, postos)) postos.push({ ...q, nome, i }); else resto.push({ v, nome, lado, u, afast, i });
     });
     for (const r of resto) { const q = maisPerto(k, r.v, r.lado, r.u, r.afast, postos); if (q) postos.push({ ...q, nome: r.nome, i: r.i }); else falta.push(r.nome); }
@@ -3600,13 +3757,32 @@ dialog::backdrop{background:#1d2b2880}
   }
   const comoPostos = (k, moveis, id) => moveis.filter(m => m.comodo === id && m.i !== undefined).map(m => ({ ...por(k, m.base.v, m.base.lado, m.base.u, m.base.afast), nome: m.nome, i: m.i }));
   /* Mexe no móvel i do cômodo id. planta: um andar só; moveis: o que mobiliar devolveu para ela.
-   * op: { dx, dy } em cm, { girar: true } ou { tirar: true }. Devolve o valor novo do ajuste, ou null se não houver lugar. */
+   * op: { dx, dy } em cm, { girar: true }, { tirar: true }, { trocar: { tipo, l, p, n } } ou, com i nulo, { incluir: { ... } }.
+   * Devolve o valor novo do ajuste, ou null se não houver lugar. */
+  // O melhor lugar para uma peça nova: primeiro com folga para usar e passar, depois qualquer canto onde ela caiba.
+  function lugarPara(k, v, postos) {
+    const vs = [v, virada(v)].filter((x, i, l) => l.indexOf(x) === i), cs = vs.flatMap(x => candidatos(k, x, postos)), bom = cs.find(q => passa(k, [...postos, q])); if (bom) return bom; if (cs.length) return cs[0];
+    let melhor = null, d = Infinity; const mx = k.W / 2, my = k.H / 2;
+    for (const x of vs) for (const lado of LADOS) { const h = lado === 'N' || lado === 'S', q = maisPerto(k, x, lado, (h ? mx : my) - x.l / 2, 0, postos); if (q) { const e = Math.abs(q.u - (h ? mx : my) + x.l / 2) + q.afast * 2; if (e < d) { d = e; melhor = q; } } }
+    return melhor;
+  }
+  // Peça nova no lugar da antiga: mesma parede e mesmo canto, se couber; senão, por perto; por último, onde couber no cômodo.
+  function trocada(k, q, v, outros) {
+    const h = q.lado === 'N' || q.lado === 'S', comp = h ? k.W : k.H, fundo = h ? k.H : k.W, fim = Math.abs(q.u + q.v.l - comp) < 1, u = q.u < 1 ? 0 : fim ? comp - v.l : q.u + (q.v.l - v.l) / 2, af = q.afast < 1 ? 0 : q.afast + (q.v.p - v.p) / 2, x = q.v.orig ? virada(v) : v;
+    return maisPerto(k, x, q.lado, u, Math.max(0, Math.min(af, fundo - v.p)), outros, 80) || lugarPara(k, v, outros);
+  }
+  const feitas = o => { const [t, l, p, n] = espaco(o); return n === undefined ? [fabricar(t, l, p)] : Array.from({ length: o.exato ? 1 : n + 1 }, (_, i) => { const m = n - i; return fabricar(...espaco({ ...o, n: m })); }); }; // cama sem lugar para os criados vai com menos
   function mexer(planta, g, moveis, id, i, op) {
-    const c = g.porId[id], k = contexto(c, g), itens = LISTAS[c.tipo](true), a = guardada(planta, c), l = a ? a.l.map(x => [...x]) : [], postos = comoPostos(k, moveis, id), q = postos.find(o => o.i === i); if (!q) return null;
+    const c = g.porId[id], k = contexto(c, g), itens = itensDe(c), a = guardada(planta, c), l = a ? a.l.map(x => [...x]) : [], postos = comoPostos(k, moveis, id), q = postos.find(o => o.i === i); if (!q && !op.incluir) return null;
     for (const o of postos) l[o.i] = anotar(itens, o);
+    if (op.incluir) {
+      if (l.length >= MAX || !aceita(c) || k.W < 60 || k.H < 60) return null;
+      for (const v of feitas(op.incluir)) { const n = v && lugarPara(k, v, postos); if (n) return { tipo: c.tipo, l: [...l, anotar(itens, n)] }; } return null;
+    }
     if (op.tirar) { l.splice(i, 1); return { tipo: c.tipo, l }; }
     const outros = postos.filter(o => o !== q), prontas = itens.flatMap(x => x.v); let n = null;
-    if (op.girar) { // um quarto de volta por vez, em torno do meio; pula a posição que não cabe por perto
+    if (op.trocar) { for (const v of feitas(op.trocar)) if (v && (n = trocada(k, q, v, outros))) break; }
+    else if (op.girar) { // um quarto de volta por vez, em torno do meio; pula a posição que não cabe por perto
       const b = ret(k.R, q.lado, q.u, q.u + q.v.l, q.afast, q.afast + q.v.p), x = (b.x0 + b.x1) / 2 - k.R.x0, y = (b.y0 + b.y1) / 2 - k.R.y0; let { lado, v } = q;
       for (let t = 0; t < 3 && !n; t++) {
         if (lado === 'L' || lado === 'O') v = virada(v, prontas); lado = { N: 'L', L: 'S', S: 'O', O: 'N' }[lado];
@@ -3680,22 +3856,22 @@ dialog::backdrop{background:#1d2b2880}
   function mobiliar(planta, g) {
     const moveis = [], faltam = [], temJantar = g.fechados.some(c => c.tipo === 'jantar'); let mesaPosta = temJantar;
     const salas = g.fechados.filter(c => c.tipo === 'sala').sort((a, b) => b.w * b.h - a.w * a.h);
-    for (const c of [...salas, ...g.fechados.filter(c => c.tipo !== 'sala'), ...g.abertos.filter(c => c.tipo === 'gourmet')]) {
-      if (!LISTAS[c.tipo]) continue;
-      const k = contexto(c, g), quer = c.tipo === 'sala' && !mesaPosta, itens = LISTAS[c.tipo](quer); if (quer) mesaPosta = true;
+    for (const c of [...salas, ...g.fechados.filter(c => c.tipo !== 'sala'), ...g.abertos]) {
+      if (!LISTAS[c.tipo] && !guardada(planta, c)) continue;
+      const k = contexto(c, g), quer = c.tipo === 'sala' && !mesaPosta, itens = LISTAS[c.tipo] ? LISTAS[c.tipo](quer) : []; if (quer) mesaPosta = true;
       if (k.W < 60 || k.H < 60) continue;
       const a = guardada(planta, c), r = a && repor(k, c, a), postos = r ? r.postos : mobiliarComodo(k, itens);
       if (r) for (const nome of r.falta) faltam.push({ comodo: c.id, nome });
       else for (const it of itens) if (!it.opcional && !postos.some(q => q.nome === it.nome)) faltam.push({ comodo: c.id, nome: it.nome });
       for (const [j, q] of postos.entries()) moveis.push({ i: q.i ?? j, comodo: c.id, tipo: q.tipo, nome: q.nome, corpos: q.corpos, livres: q.livres, caixas: emCaixas(k, q), base: { v: q.v, R: k.R, lado: q.lado, u: q.u, afast: q.afast } });
       const s = postos.find(q => q.tipo === 'sofá'); // tapete na frente do sofá: só desenho
-      if (s) { const fundo = s.lado === 'N' || s.lado === 'S' ? k.H : k.W, r = ret(k.R, s.lado, s.u + 10, s.u + s.v.l - 10, s.afast + 95, Math.min(fundo - 45, s.afast + 230)); if (s.afast + 145 < fundo - 45 && r.x1 - r.x0 > 50 && r.y1 - r.y0 > 50 && !postos.some(q => q.corpos.some(o => bate(o, r)))) moveis.push({ comodo: c.id, tipo: 'tapete', nome: 'tapete', corpos: [], livres: [], caixas: [{ tipo: 'movel', ...r, z0: 3, z1: 4, cor: C.tapete, topo: C.tapete }] }); }
+      if (s) { const fundo = s.lado === 'N' || s.lado === 'S' ? k.H : k.W, r = ret(k.R, s.lado, s.u + 10, s.u + s.v.l - 10, s.afast + 95, Math.min(fundo - 45, s.afast + 230)); if (s.afast + 145 < fundo - 45 && r.x1 - r.x0 > 50 && r.y1 - r.y0 > 50 && !postos.some(q => q.tipo !== 'mesa de centro' && q.corpos.some(o => bate(o, r)))) moveis.push({ comodo: c.id, tipo: 'tapete', nome: 'tapete', corpos: [], livres: [], caixas: [{ tipo: 'movel', ...r, z0: 3, z1: 4, cor: C.tapete, topo: C.tapete }] }); }
     }
     for (const c of [...g.abertos, ...g.fechados]) if (M.ehGaragem(c) || c.tipo === 'vagaD') moveis.push(...carros(c, g));
     return { moveis, faltam };
   }
 
-  const api = { mexer, cuidados, guardada, mobiliar, contexto, passa, bate, dentro, miolo, CORPO };
+  const api = { MODELOS, MAX, modelosPara, medidas, aceita, fabricar, mexer, cuidados, guardada, mobiliar, contexto, passa, bate, dentro, miolo, CORPO };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.Moveis = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -3762,6 +3938,14 @@ dialog::backdrop{background:#1d2b2880}
       const s = [ret(0, 80, 0, 58, true), ret(12, 68, 12, 58)]; for (let u = 20; u < 68; u += 8) s.push(lin([u, 14], [u, 56]));
       if (l > 100) s.push(ret(80, l, 0, 58, true), ...cuba(l - 40, 29, 20, 17)); return s;
     },
+    poltrona: ({ l }) => [red(0, l, 0, 82, 8, 8, true), lin([14, 82], [14, 20], [l - 14, 20], [l - 14, 82])],
+    'mesa de centro': ({ l, p }) => [red(0, l, 0, p, 5, 5, true), red(5, l - 5, 5, p - 5, 3)],
+    aparador: ({ l }) => [ret(0, l, 0, 40, true), lin([0, 36], [l, 36]), lin([l / 2, 36], [l / 2, 40])],
+    'criado-mudo': ({ l }) => [ret(0, l, 0, 38, true), circ(l / 2, 18, Math.min(11, l / 2 - 3))],
+    'berço': ({ l }) => [ret(0, l, 0, 70, true), ret(4, l - 4, 4, 66), red(10, 34, 14, 56, 5)],
+    banheira: ({ l, p }) => [ret(0, l, 0, p, true), red(7, l - 7, 7, p - 7, 16), circ(l / 2, 12, 2.5)],
+    'fogão'({ l }) { const s = [ret(1, l - 1, 0, 61, true), lin([1, 55], [l - 1, 55])]; for (const f of [.28, .72]) for (const v of [16, 40]) s.push(circ(l * f, v, 7)); return s; },
+    'balcão': ({ l }) => [ret(0, l, 0, 60, true), ...cuba(l / 2, 30, 22, 18), circ(l / 2, 6, 2.5)],
     carro({ l, p }) { // a frente fica para o lado da casa
       const r = [red(0, l, 0, p, 34, 22, true)];
       r.push({ p: [[14, p * .32], [l / 2, p * .27], [l - 14, p * .32], [l - 24, p * .44], [24, p * .44]], f: true }, { p: [[24, p * .74], [l - 24, p * .74], [l - 16, p * .84], [16, p * .84]], f: true });
@@ -3773,8 +3957,13 @@ dialog::backdrop{background:#1d2b2880}
   // Símbolo de um móvel nas medidas dele; nulo para o que não se desenha em planta (tapete).
   // Peça virada (v.orig): o mesmo desenho, visto no espelho.
   function simbolo(m) {
-    if (!m.base || !DESENHO[m.tipo]) return null; const { v } = m.base; if (!v.orig) return DESENHO[m.tipo](v);
-    return DESENHO[m.tipo](v.orig).map(t => t.p ? { ...t, p: t.p.map(([a, b]) => [v.l - a, b]) } : { ...t, o: [v.l - t.o[0], t.o[1]] });
+    if (!m.base || !DESENHO[m.tipo]) return null;
+    const tracos = v => {
+      if (v.orig) return tracos(v.orig).map(t => t.p ? { ...t, p: t.p.map(([a, b]) => [v.l - a, b]) } : { ...t, o: [v.l - t.o[0], t.o[1]] });
+      if (v.base) { const a = v.l / v.base.l, b = v.p / v.base.p, f = ([x, y]) => [x * a, y * b]; return tracos(v.base).map(t => t.p ? { ...t, p: t.p.map(f) } : { ...t, o: f(t.o), r: t.r * Math.min(a, b) }); } // medida mudada pela pessoa
+      return DESENHO[m.tipo](v);
+    };
+    return tracos(m.base.v);
   }
   // Do lugar na parede para a planta.
   function mundo({ R, lado, u, afast }, [a, b]) {
@@ -4017,7 +4206,7 @@ dialog::backdrop{background:#1d2b2880}
   const COR = { parede: '#f3f1ea', topo: '#4c5a56', porta: '#a9764a', entrada: '#0b6b57', portao: '#d9dddb', friso: '#8f9a97', moldura: '#ffffff', vidro: '#9fd0e6', grama: '#b9cda5', calcada: '#d5d6d1', rua: '#8d9493', divisa: '#8f9c8b', pilar: '#e2e0d8', forro: '#faf9f5', degrau: '#cbb79a', laje: '#dcd9d0', guarda: '#7d8a87', folhagem: '#7fa564' };
 
   function volumes(planta, g, { cortada = false, moveis = null, forro = false, telhado = false } = {}) { // planta: um andar só (M.piso)
-    const vs = [], H = ALTURAS.parede, alto = planta.andar ? M.PISO : 0, teto = cortada ? ALTURAS.corte : Infinity, { L, P } = planta.lote;
+    const vs = [], H = ALTURAS.parede, alto = (planta.andar || 0) * M.PISO, teto = cortada ? ALTURAS.corte : Infinity, { L, P } = planta.lote;
     const por = (tipo, x0, x1, y0, y1, z0, z1, cor, topo) => { z1 = Math.min(z1, teto); if (z1 > z0 && x1 > x0 && y1 > y0) vs.push({ tipo, x0, x1, y0, y1, z0: z0 + alto, z1: z1 + alto, cor, topo: topo || cor }); };
     // Caixa descrita ao longo de uma parede: a..b no comprimento, c..d na espessura.
     const naLinha = (tipo, eixo, a, b, c, d, z0, z1, cor, topo) => eixo === 'v' ? por(tipo, c, d, a, b, z0, z1, cor, topo) : por(tipo, a, b, c, d, z0, z1, cor, topo);
@@ -4031,10 +4220,10 @@ dialog::backdrop{background:#1d2b2880}
     for (const c of planta.comodos) if (c.tipo !== 'escada') {
       if (alto) { const e = M.aberto(c) ? 0 : MEIA; por('laje', c.x - e, c.x + c.w + e, c.y - e, c.y + c.h + e, -19.5, 0, COR.laje); }
       por('piso', c.x, c.x + c.w, c.y, c.y + c.h, alto ? -4 : -10, M.aberto(c) ? 1 : 3, M.TIPOS[c.tipo].cor);
-    } else if (!alto) { // degraus cheios até o chão; o segundo lance fica só com 25 cm de espessura
-      por('piso', c.x, c.x + c.w, c.y, c.y + c.h, -10, 3, M.TIPOS.escada.cor);
-      const e = M.escada(c); for (const d of e.degraus) { const z = d.n * e.espelho; por('degrau', d.x0, d.x1, d.y0, d.y1, d.n > 9 ? z - 25 : 3, z, COR.degrau); }
-    } else { // chegada: o último espelho, na largura da parede e do primeiro degrau
+    } else {
+      if (!alto) por('piso', c.x, c.x + c.w, c.y, c.y + c.h, -10, 3, M.TIPOS.escada.cor);
+      if (!alto || planta.meio) for (const d of M.solidos(c, planta.andar)) por('degrau', d.x0, d.x1, d.y0, d.y1, alto || d.n > 9 ? d.z0 : 3, d.z1, COR.degrau);
+      if (!alto) continue; // chegada: o último espelho, na largura da parede e do primeiro degrau
       const v = c.boca === 'L' || c.boca === 'O', b = { N: [c.x, c.x + c.w, c.y - MEIA, c.y + MEIA], S: [c.x, c.x + c.w, c.y + c.h - MEIA, c.y + c.h + MEIA], O: [c.x - MEIA, c.x + MEIA, c.y, c.y + c.h], L: [c.x + c.w - MEIA, c.x + c.w + MEIA, c.y, c.y + c.h] }[c.boca];
       por('laje', ...b, -19, 3, COR.laje);
       // Sem laje no vão, a faixa entre a parede de baixo e a de cima ficaria aberta: fecha em volta.
@@ -4092,7 +4281,7 @@ dialog::backdrop{background:#1d2b2880}
       if (!g.fechados.some(r => M.sobrepoe(r, q))) { por('guarda', x0, x1, y0, y1, 104, 110, COR.guarda); por('vidro', x0 + 1, x1 - 1, y0 + 1, y1 - 1, 5, 104, COR.vidro); }
     }
     if (moveis) for (const m of moveis) for (const c of m.caixas) por(c.tipo, c.x0, c.x1, c.y0, c.y1, c.z0, c.z1, c.cor);
-    if (forro) for (const r of g.fechados) if (r.tipo !== 'escada' || alto) por('forro', r.x, r.x + r.w, r.y, r.y + r.h, H, H + 8, COR.forro);
+    if (forro) for (const r of g.fechados) if (r.tipo !== 'escada' || (alto && !planta.meio)) por('forro', r.x, r.x + r.w, r.y, r.y + r.h, H, H + 8, COR.forro);
     return vs;
   }
 
@@ -4265,7 +4454,7 @@ precision mediump float; void main(){}`;
       const k = OLHO / -d[1], h = Math.hypot(d[0], d[2]) * k, n = Math.ceil(Math.min(h, 2000) / 4); let alvo = [e.x, e.y];
       for (let i = 1; i <= n; i++) { const p = [e.x + d[0] * k * i * 4 / h, e.y + d[2] * k * i * 4 / h]; if (!livre(this.paredes, p[0], p[1], 2)) break; alvo = p; }
       const esc = this.g.fechados.find(c => c.tipo === 'escada'), q = [alvo[0] + d[0] / Math.hypot(d[0], d[2]) * 30, alvo[1] + d[2] / Math.hypot(d[0], d[2]) * 30];
-      if (esc && this.aoEscada && q[0] > esc.x && q[0] < esc.x + esc.w && q[1] > esc.y && q[1] < esc.y + esc.h && !this.parede(alvo, q)) return this.aoEscada(); // tocou na escada: muda de andar
+      if (esc && this.aoEscada && q[0] > esc.x && q[0] < esc.x + esc.w && q[1] > esc.y && q[1] < esc.y + esc.h && !this.parede(alvo, q)) return this.aoEscada(q); // tocou na escada: muda de andar
       this.parar(); const pts = rota(this.obs, this.paredes, [e.x, e.y], alvo, this.planta.lote); if (pts.length) { this.guia = { pts, olhar: 0 }; this.pedir(); }
     }
     parede(a, b) { for (let t = 0; t <= 1; t += .1) if (!livre(this.muros, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 1)) return true; return false; }
@@ -4408,7 +4597,7 @@ precision mediump float; void main(){}`;
   // Dá para ir a pé da entrada (ou da escada) a todos os cômodos, com as portas abertas e os móveis no lugar? O gerador só escolhe plantas assim.
   function passavel(planta) {
     return M.pisos(planta).every(p => {
-      const g = M.montar(p), z = p.andar ? M.PISO : 0, inicio = g.entrada ? g.entrada.a : p.andar ? (M.escadaDe(p) || {}).id : null; if (!inicio) return true;
+      const g = M.montar(p), z = (p.andar || 0) * M.PISO, inicio = g.entrada ? g.entrada.a : p.andar ? (M.escadaDe(p) || {}).id : null; if (!inicio) return true;
       const obs = obstaculos(volumes(p, g), (typeof module !== 'undefined' && module.exports ? require('./moveis.js') : raiz.Moveis).mobiliar(p, g).moveis, g, z), N = 8, cx = [...g.fechados, ...g.abertos.filter(M.comPorta)], ini = chegada(g, obs, g.porId[inicio]); if (!livre(obs, ini.x, ini.y)) return false;
       const x0 = Math.min(...cx.map(c => c.x)), x1 = Math.max(...cx.map(c => c.x + c.w)), y0 = Math.min(...cx.map(c => c.y)), y1 = Math.max(...cx.map(c => c.y + c.h)), vistos = new Set(['0,0']), fila = [[0, 0]], chegou = new Set();
       while (fila.length) {
@@ -4570,7 +4759,7 @@ precision mediump float; void main(){}`;
     for (const f of T.faces) if (f.tipo !== 'laje') por(face(v, f.tipo === 'telha' ? 'telha' : 'parede', f.p));
     const ls = linhas(fs), us = fs.flatMap(f => [f.x0, f.x1]), H = pisos.length * M.PISO - (M.PISO - ALTURAS.parede), fech = pisos.flatMap(p => p.comodos.filter(c => !M.aberto(c))).flatMap(c => [v.f(c.x, c.y, 0)[0], v.f(c.x + c.w, c.y + c.h, 0)[0]]);
     return { lado, nome: v.nome, faces: ordenar(fs), linhas: ls, x0: Math.min(...us), x1: Math.max(...us), topo: Math.max(...fs.map(f => f.y1)),
-      casa: fech.length ? [Math.min(...fech) - MEIA, Math.max(...fech) + MEIA] : null, niveis: [0, ...(pisos.length > 1 ? [M.PISO] : []), H] };
+      casa: fech.length ? [Math.min(...fech) - MEIA, Math.max(...fech) + MEIA] : null, niveis: [...pisos.map((_, k) => k * M.PISO), H] };
   }
 
   /* ---------- planta de cobertura ---------- */
@@ -4629,7 +4818,7 @@ precision mediump float; void main(){}`;
   }
   function cortar(planta, plano, tipo = 'quatro') {
     const v = LADOS[plano.lado], pisos = M.pisos(planta), T = telhados().telhado(planta, tipo), { ALTURAS, volumes } = tres(), fs = [], por = q => { if (q) fs.push(q); }, frente = frenteDe(v, por);
-    const q = plano.eixo, c0 = plano.pos, a0 = q + '0', a1 = q + '1', i = q === 'x' ? 0 : 1, alem = c => q === 'x' ? c[a0] >= c0 : c[a1] <= c0, passa = c => c[a0] < c0 && c[a1] > c0, o = q === 'x' ? 'y' : 'x', dobro = pisos.length > 1;
+    const q = plano.eixo, c0 = plano.pos, a0 = q + '0', a1 = q + '1', i = q === 'x' ? 0 : 1, alem = c => q === 'x' ? c[a0] >= c0 : c[a1] <= c0, passa = c => c[a0] < c0 && c[a1] > c0, o = q === 'x' ? 'y' : 'x';
     const plana = (t, ps, atras = -2, op) => por(face(v, t, ps.map(([u, z]) => { const d = c0 + (q === 'x' ? atras : -atras); return q === 'x' ? [d, u, z] : [u, d, z]; }), op));
     const cheias = [], fatia = (c, t) => { const z0 = Math.max(0, c.z0 % 1 ? c.z0 - .5 : c.z0); if (t === 'corte') cheias.push([c[o + 0], c[o + 1], z0, c.z1]); plana(t, [[c[o + 0], z0], [c[o + 1], z0], [c[o + 1], c.z1], [c[o + 0], c.z1]]); };
     pisos.forEach((p, k) => {
@@ -4648,7 +4837,7 @@ precision mediump float; void main(){}`;
       const d = r => (q === 'x' ? 1 : -1) * (r[i] - c0), at = [], cruz = [];
       f.p.forEach((r, j) => { const n = f.p[(j + 1) % f.p.length], a = d(r), b = d(n); if (a >= 0) at.push(r); if ((a > 0 && b < 0) || (a < 0 && b > 0)) { const k = a / (a - b), m = r.map((x, w) => x + (n[w] - x) * k); at.push(m); cruz.push(m); } });
       if (at.length > 2) por(face(v, f.tipo === 'telha' ? 'telha' : 'parede', at));
-      if (cruz.length === 2) { const [a, b] = cruz.map(r => [r[1 - i], r[2]]).sort((m, n) => m[0] - n[0] || m[1] - n[1]), nivel = dobro && Math.min(...f.p.map(r => r[2])) > M.PISO + 200 ? 1 : 0; if (f.tipo === 'telha') perfis.push({ a, b, nivel }); else if (b[1] - a[1] > 6) { const s = -Math.sign(f.n[1 - i]) || 1; empenas.push({ a, b, s, nivel }); } }
+      if (cruz.length === 2) { const [a, b] = cruz.map(r => [r[1 - i], r[2]]).sort((m, n) => m[0] - n[0] || m[1] - n[1]), nivel = Math.max(0, Math.min(pisos.length - 1, Math.floor((Math.min(...f.p.map(r => r[2])) - 200) / M.PISO))); if (f.tipo === 'telha') perfis.push({ a, b, nivel }); else if (b[1] - a[1] > 6) { const s = -Math.sign(f.n[1 - i]) || 1; empenas.push({ a, b, s, nivel }); } }
     }
     const zEm = (s, u) => s.a[1] + (s.b[1] - s.a[1]) * (u - s.a[0]) / (s.b[0] - s.a[0]);
     perfis.forEach((s, n) => {
@@ -4664,11 +4853,11 @@ precision mediump float; void main(){}`;
     // Empena: só a de fora. Entre dois telhados, ou encostada na parede do andar de cima, ela não existe na obra.
     const parede = (u, z) => cheias.some(r => u > r[0] && u < r[1] && z > r[2] && z < r[3]);
     const tem = (u, n) => perfis.some(r => r.nivel === n && u > r.a[0] && u < r.b[0]);
-    for (const { a, b, s, nivel } of empenas) if (!(tem(a[0] - 15, nivel) && tem(a[0] + 15, nivel)) && !parede(a[0] - s * 5, Math.max(a[1], M.PISO) + 5)) plana('corte', [[a[0], a[1]], [a[0] + s * 10, a[1]], [a[0] + s * 10, b[1] - 4], [a[0], b[1] - 4]]);
+    for (const { a, b, s, nivel } of empenas) if (!(tem(a[0] - 15, nivel) && tem(a[0] + 15, nivel)) && !parede(a[0] - s * 5, Math.max(a[1], (nivel + 1) * M.PISO) + 5)) plana('corte', [[a[0], a[1]], [a[0] + s * 10, a[1]], [a[0] + s * 10, b[1] - 4], [a[0], b[1] - 4]]);
     const us = fs.flatMap(f => [f.x0, f.x1]), uDe = w => q === 'x' ? v.f(0, w, 0)[0] : v.f(w, 0, 0)[0], w = q === 'x' ? 'h' : 'w', u = q === 'x' ? 'w' : 'h', dentro = r => c0 > r[q] && c0 < r[q] + r[u];
     const nomes = pisos.flatMap((p, k) => p.comodos.filter(r => r.tipo !== 'escada' && !M.solto(r) && dentro(r)).map(r => { const e = M.aberto(r) ? 0 : MEIA; return { nome: r.nome, u0: uDe(r[o] + e), u1: uDe(r[o] + r[w] - e), z: k * M.PISO }; }));
     const eixos = [...new Set(pisos[0].comodos.filter(r => !M.aberto(r) && dentro(r)).flatMap(r => [uDe(r[o]), uDe(r[o] + r[w])]))].sort((m, n) => m - n), topo = Math.max(...fs.map(f => f.y1)), H = ALTURAS.parede;
-    return { ...plano, faces: ordenar(fs), linhas: linhas(fs), x0: Math.min(...us), x1: Math.max(...us), topo, nomes, eixos, casa: eixos.length ? [eixos[0] - MEIA, eixos.at(-1) + MEIA] : null, niveis: dobro ? [0, H, M.PISO, M.PISO + H] : [0, H], pisos: dobro ? [0, M.PISO] : [0] };
+    return { ...plano, faces: ordenar(fs), linhas: linhas(fs), x0: Math.min(...us), x1: Math.max(...us), topo, nomes, eixos, casa: eixos.length ? [eixos[0] - MEIA, eixos.at(-1) + MEIA] : null, niveis: pisos.flatMap((_, k) => [k * M.PISO, k * M.PISO + H]), pisos: pisos.map((_, k) => k * M.PISO) };
   }
   const cortes = (planta, tipo) => planos(planta).map(p => cortar(planta, p, tipo));
 
@@ -4769,23 +4958,23 @@ precision mediump float; void main(){}`;
   // Tudo o que vai para o arquivo, ainda sem o formato dele: uma lista por andar, com as alturas contadas do piso do andar.
   function partes(planta, tipo = planta.telhado || 'quatro') {
     const pisos = M.pisos(planta), { ALTURAS, volumes } = de('./tres.js', 'Tres'), H = ALTURAS.parede, marcas = de('./quadro.js', 'Quadro').quadro(planta).marcas, casas = pisos.map(p => p.comodos.filter(c => !M.aberto(c)).map(r => cx(r, MEIA)));
-    const cima = planta.cima ? planta.cima.comodos : [], alto = cima.map(c => cx(c, M.aberto(c) ? 0 : MEIA)), T1 = T().telhado(planta, tipo);
+    const area = p => p ? p.comodos.map(c => cx(c, M.aberto(c) ? 0 : MEIA)) : [], T1 = T().telhado(planta, tipo);
     return pisos.map((p, k) => {
-      const g = M.montar(p), zero = k * M.PISO, casa = casas[k], cod = new Map(marcas[k].map(m => [m.k, m.cod])), ws = paredes(g), sobre = k ? [] : alto;
+      const g = M.montar(p), zero = k * M.PISO, casa = casas[k], cod = new Map(marcas[k].map(m => [m.k, m.cod])), ws = paredes(g), sobre = area(pisos[k + 1]);
       const vaos = [...g.passagens.filter(o => o.modo !== 'aberto').map(o => ({ o, tipo: o.modo, z0: 0, z1: o.modo === 'portao' ? ALTURAS.portao : ALTURAS.porta })), ...g.janelas.map(o => ({ o, tipo: 'janela', z0: o.alta ? ALTURAS.peitorilBanho : ALTURAS.peitoril, z1: ALTURAS.porta }))].map(v => {
         const { o } = v, para = o.para && g.porId[o.para], w = ws.find(w => w.eixo === o.eixo && w.pos === o.pos && w.a <= o.ini + .01 && w.b >= o.ini + o.larg - .01); if (!w) throw new Error('vão sem parede: ' + o.k);
         return { ...v, w, k: o.k, a: o.ini, larg: o.larg, cod: cod.get(o.k), externo: !o.b, dir: para ? ((o.eixo === 'v' ? para.x : para.y) >= o.pos ? 1 : -1) : 1, dobra: o.inv ? o.ini + o.larg : o.ini };
       });
       const lajes = [], laje = (nome, tipo, k, z0, z1, cs, externa) => cs.forEach((c, i) => lajes.push({ nome, tipo, k: k + i, z0, z1, externa, ...c }));
-      if (k) laje('Laje do primeiro andar', 'FLOOR', 'laje', H - M.PISO, 0, contornos(alto, cima.filter(c => c.tipo === 'escada').map(c => cx(c, -MEIA))), false);
+      if (k) laje('Laje do ' + M.ANDARES[k].toLowerCase(), 'FLOOR', 'laje', H - M.PISO, 0, contornos(area(p), p.comodos.filter(c => c.tipo === 'escada').map(c => cx(c, -MEIA))), false);
       else { laje('Piso da casa', 'FLOOR', 'piso', -PISO, 0, contornos(casa), false); for (const c of g.abertos) if (c.tipo !== 'jardim') laje('Piso: ' + c.nome, 'FLOOR', 'piso:' + c.id + ':', -PISO, 0, contornos([cx(c)], casa), true); }
       laje('Forro', 'ROOF', 'forro', H, H + FORRO, contornos(casa, sobre), true);
       const vs = volumes(p, g, { telhado: true }).map(v => ({ ...v, z0: v.z0 - zero, z1: v.z1 - zero })), caixas = t => vs.filter(v => v.tipo === t), pilares = caixas('pilar').map(v => ({ ...v, z1: VIGA })), postas = [];
       const vigas = caixas('viga').sort((a, b) => (b.x1 - b.x0 > 12) - (a.x1 - a.x0 > 12)).flatMap(v => T().maiores(T().regiao([v], [...casa, ...postas])).filter(r => Math.min(r.x1 - r.x0, r.y1 - r.y0) >= 12 && Math.max(r.x1 - r.x0, r.y1 - r.y0) > 20).map(r => { postas.push(r); return { ...r, z0: v.z0, z1: v.z1 }; }));
       const guarda = vs.filter(v => v.tipo === 'guarda' || (v.tipo === 'vidro' && Math.abs(v.z0 - 5) < .1));
       const ambientes = [...g.fechados.map(c => ({ c, contorno: contornos([cx(c, -MEIA)]) })), ...g.abertos.filter(M.coberto).map(c => ({ c, contorno: contornos([cx(c)], casa) }))].filter(a => a.contorno.length);
-      const escadas = k ? [] : g.fechados.filter(c => c.tipo === 'escada').map(c => { const e = M.escada(c); return { c, degraus: e.degraus.map(d => ({ ...d, z0: d.n > 9 ? d.n * e.espelho - 25 : 0, z1: d.n * e.espelho })) }; });
-      const cobertura = doTelhado(T1, k, zero + H, pisos.length > 1, k ? [] : casas[1] || []);
+      const escadas = k + 1 < pisos.length ? g.fechados.filter(c => c.tipo === 'escada').map(c => ({ c, degraus: M.solidos(c, k) })) : [];
+      const cobertura = doTelhado(T1, k, zero + H, pisos.length, casas[k + 1] || []);
       if (cobertura) laje('Beiral e forro das áreas cobertas', 'ROOF', 'beiral', H, H + FORRO, contornos(cobertura.regiao, [...casa, ...sobre]), true);
       return { p, g, H, zero, paredes: ws, vaos, lajes, pilares, vigas, guarda, ambientes, escadas, cobertura };
     });
@@ -4793,8 +4982,8 @@ precision mediump float; void main(){}`;
 
   /* O telhado de um andar, em alturas da casa inteira. base: por cima da parede; muro: as paredes do andar de cima.
    * A telha fica com a face de cima no mesmo plano do 3D; o que ficaria aberto entre ela e o forro é fechado por oitões. */
-  function doTelhado(T1, k, base, dobro, muro) {
-    const daqui = z => !dobro || (z >= M.PISO + 280) === !!k, regiao = T1.cobertos.filter(c => daqui(c.z)); if (!regiao.length) return null;
+  function doTelhado(T1, k, base, total, muro) {
+    const daqui = z => Math.max(0, Math.min(total - 1, Math.floor((z - 280) / M.PISO))) === k, regiao = T1.cobertos.filter(c => daqui(c.z)); if (!regiao.length) return null;
     const meio = c => ({ ...c, z0: base + FORRO, z1: c.z1 - .5 }), plana = T1.caixas.some(c => c.tipo === 'laje' && daqui(c.z0)), muretas = [], oitoes = [], CHAO = base + FORRO, BEIRA = CHAO + TELHA;
     for (const c of T1.caixas.filter(c => c.tipo === 'mureta' && daqui(c.z0)).map(meio)) for (const r of T().maiores(T().regiao([c], [...muretas]))) muretas.push({ ...r, z0: c.z0, z1: c.z1 });
     if (plana) return { regiao, plana: contornos(regiao, muretas), aguas: [], oitoes, muretas, base };
@@ -4870,7 +5059,7 @@ precision mediump float; void main(){}`;
     const lSitio = lugar(null), lCasa = lugar(lSitio);
     const SITIO = por('IFCSITE', id('terreno'), null, txt('Terreno'), null, null, lSitio, forma([bloco(0, X(L), 0, X(P), -.12, -.1, 'terreno')]), null, '.ELEMENT.', null, null, null, null, null);
     const CASA = por('IFCBUILDING', id('casa'), null, txt(nome), null, null, lCasa, null, null, '.ELEMENT.', null, null, null);
-    const niveis = andares.map((q, k) => { const l = lugar(lCasa, pt(0, 0, q.zero / 100)); return { l, h: por('IFCBUILDINGSTOREY', id(k ? 'andar' + k : 'terreo'), null, txt(k ? 'Primeiro andar' : 'Térreo'), null, null, l, null, null, '.ELEMENT.', q.zero / 100) }; });
+    const niveis = andares.map((q, k) => { const l = lugar(lCasa, pt(0, 0, q.zero / 100)); return { l, h: por('IFCBUILDINGSTOREY', id(k ? 'andar' + k : 'terreo'), null, txt(M.ANDARES[k]), null, null, l, null, null, '.ELEMENT.', q.zero / 100) }; });
     [[PROJETO, [SITIO]], [SITIO, [CASA]], [CASA, niveis.map(n => n.h)]].forEach(([p, f], i) => por('IFCRELAGGREGATES', id('nivel' + i), null, null, null, p, f));
 
     let noAndar = []; const tipos = new Map(), props = new Map(), junta = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); }, peca = (h, pset, externo) => { noAndar.push(h); junta(props, pset + '|' + externo, h); return h; };
@@ -4881,10 +5070,12 @@ precision mediump float; void main(){}`;
     /* paredes: a linha do eixo, o corpo e uma camada só, para trocar pela composição da obra */
     const lParede = new Map(), usos = new Map(), modelos = new Map(), modelo = (k, f) => { if (!modelos.has(k)) modelos.set(k, f()); return modelos.get(k); };
     // w: { eixo, pos, a, b, externa }, em cm; z0 e alt em metros, a partir do andar
-    const parede = (w, chave, tipo, pai, z0, alt, pre) => {
+    const parede = (w, chave, tipo, pai, z0, alt, pre, topo = []) => { // topo: pontos [comprimento, altura] de um topo inclinado
       const v = w.eixo === 'v', c = (w.b - w.a) / 100, l = lugar(pai, v ? pt(X(w.pos), Y(w.b), z0) : pt(X(w.a), Y(w.pos), z0), v ? dir(0, 1, 0) : dir(1, 0, 0)), nome = tipo + ' 15 cm';
       const linha = por('IFCSHAPEREPRESENTATION', eixo2, txt('Axis'), txt('Curve2D'), [por('IFCPOLYLINE', [pt(0, 0), pt(c, 0)])]);
-      const h = peca(por('IFCWALL', id(chave), null, txt(tipo), null, txt(nome), l, forma([bloco(0, c, -MEIA / 100, MEIA / 100, 0, alt, 'parede')], linha), null, pre), 'Pset_WallCommon', w.externa); junta(usos, nome, h); return { h, l };
+      let solido = bloco(0, c, -MEIA / 100, MEIA / 100, 0, alt, 'parede');
+      topo.slice(1).forEach(([x1, h1], i) => { const [x0, h0] = topo[i], n = Math.hypot(x1 - x0, h1 - h0); if (Math.abs(h1 - h0) > 1e-6) solido = por('IFCBOOLEANCLIPPINGRESULT', '.DIFFERENCE.', solido, por('IFCPOLYGONALBOUNDEDHALFSPACE', por('IFCPLANE', por('IFCAXIS2PLACEMENT3D', pt(x0, 0, h0), dir((h0 - h1) / n, 0, (x1 - x0) / n), dir((x1 - x0) / n, 0, (h1 - h0) / n))), '.F.', eixos(ZERO), por('IFCPOLYLINE', [[-1, -1], [c + 1, -1], [c + 1, 1], [-1, 1], [-1, -1]].map(q => pt(...q))))); });
+      const h = peca(por('IFCWALL', id(chave), null, txt(tipo), null, txt(nome), l, topo.some((q, i) => i && Math.abs(q[1] - topo[i - 1][1]) > 1e-6) ? por('IFCPRODUCTDEFINITIONSHAPE', null, null, [linha, por('IFCSHAPEREPRESENTATION', corpo, txt('Body'), txt('Clipping'), [solido])]) : forma([solido], linha), null, pre), 'Pset_WallCommon', w.externa); junta(usos, nome, h); return { h, l };
     };
     andares.forEach((q, k) => {
     const { H } = q, { l: lAndar, h: ANDAR } = niveis[k], aqui = k ? `a${k}:` : ''; noAndar = [];
@@ -4925,7 +5116,7 @@ precision mediump float; void main(){}`;
       const deitada = b.x1 - b.x0 > b.y1 - b.y0, larg = Math.min(b.x1 - b.x0, b.y1 - b.y0) / 200, alt = (b.z1 - b.z0) / 200, comp = Math.max(b.x1 - b.x0, b.y1 - b.y0) / 100, o = pt(deitada ? X(b.x0) : X(b.x0) + larg, deitada ? Y(b.y0) - larg : Y(b.y1), b.z0 / 100 + alt);
       peca(por('IFCBEAM', id(`${aqui}viga:${b.x0}:${b.y0}`), null, txt('Viga'), null, txt(`Viga ${Math.round(larg * 200)} x ${Math.round(alt * 200)}`), por('IFCLOCALPLACEMENT', lAndar, por('IFCAXIS2PLACEMENT3D', o, deitada ? dir(1, 0, 0) : dir(0, 1, 0), deitada ? dir(0, 1, 0) : dir(-1, 0, 0))), forma([bloco(-larg, larg, -alt, alt, 0, comp, 'pilar')]), null, '.BEAM.'), 'Pset_BeamCommon', true);
     });
-    for (const e of q.escadas) peca(por('IFCSTAIR', id('escada:' + e.c.id), null, txt(e.c.nome), null, null, lugar(lAndar), forma(e.degraus.map(d => naPlanta(d, 'laje'))), null, '.HALF_TURN_STAIR.'), 'Pset_StairCommon', false);
+    for (const e of q.escadas) peca(por('IFCSTAIR', id('escada:' + (k ? k + ':' : '') + e.c.id), null, txt(e.c.nome), null, null, lugar(lAndar), forma(e.degraus.map(d => naPlanta(d, 'laje'))), null, '.HALF_TURN_STAIR.'), 'Pset_StairCommon', false);
     if (q.guarda.length) for (const s of q.p.comodos.filter(c => c.tipo === 'sacada')) { const l = q.guarda.filter(b => b.x0 >= s.x - 1 && b.x1 <= s.x + s.w + 1 && b.y0 >= s.y - 1 && b.y1 <= s.y + s.h + 1); if (l.length) peca(por('IFCRAILING', id(aqui + 'guarda:' + s.id), null, txt('Guarda-corpo'), null, txt('Guarda-corpo 110 cm'), lugar(lAndar), forma(l.map(b => naPlanta(b, b.tipo === 'vidro' ? 'vidro' : 'portao'))), null, '.GUARDRAIL.'), 'Pset_RailingCommon', true); }
 
     /* telhado: um conjunto com uma peça por água; oitões e muretas são paredes */
@@ -4946,10 +5137,15 @@ precision mediump float; void main(){}`;
         if (deitada || Math.abs(m.x1 - m.x0 - M.PAREDE) < .01) parede(deitada ? { eixo: 'h', pos: (m.y0 + m.y1) / 2, a: m.x0, b: m.x1, externa: true } : { eixo: 'v', pos: (m.x0 + m.x1) / 2, a: m.y0, b: m.y1, externa: true }, chave, tipo, lAndar, z(m.z0), (m.z1 - m.z0) / 100, '.PARAPET.');
         else daParede(tipo, chave.slice(aqui.length), lugar(lAndar), naPlanta({ ...m, z0: m.z0 - q.zero, z1: m.z1 - q.zero }, 'parede'), '.PARAPET.');
       }
-      for (const o of c.oitoes) { // perfil em pé, empurrado na espessura da parede; dir: para onde o comprimento cresce
-        const v = o.eixo === 'v', l = v ? lugar(lAndar, pt(X(o.c1), Y(o.b), 0), dir(0, 1, 0)) : lugar(lAndar, pt(X(o.a), Y(o.c1), 0)), s = t => (v ? o.b - t : t - o.a) / 100, ps = [[o.a, o.base], [o.b, o.base], ...[...o.topo].reverse()].filter((p, i, a) => Math.hypot(p[0] - a.at(i - 1)[0], p[1] - a.at(i - 1)[1]) > .02).map(([t, h]) => pt(s(t), z(h)));
-        const pf = por('IFCARBITRARYCLOSEDPROFILEDEF', '.AREA.', null, por('IFCPOLYLINE', [...ps, ps[0]])); // no perfil, x é o comprimento e y a altura
-        daParede('Oitão', `oitao:${o.eixo}:${o.c0}:${o.a}:${o.base}`, l, pinta(por('IFCEXTRUDEDAREASOLID', pf, por('IFCAXIS2PLACEMENT3D', pt(0, M.PAREDE / 100, 0), dir(0, -1, 0), dir(1, 0, 0)), CIMA, M.PAREDE / 100), 'parede'), '.SOLIDWALL.');
+      /* Oitão: parede reta até o ponto mais alto, cortada por um plano inclinado em cada trecho. Assim o Revit faz dela uma parede de verdade;
+       * com o perfil já inclinado, faz um bloco. Só funciona com o topo subindo e depois descendo: onde ele desce e volta a subir, vira outra parede. */
+      for (const o of c.oitoes) {
+        const inc = i => (o.topo[i][1] - o.topo[i - 1][1]) / (o.topo[i][0] - o.topo[i - 1][0]), partes = [[o.topo[0]]];
+        for (let i = 1; i < o.topo.length; i++) { if (i > 1 && inc(i) > inc(i - 1) + 1e-6) partes.push([o.topo[i - 1]]); partes.at(-1).push(o.topo[i]); }
+        for (const topo of partes) {
+          const v = o.eixo === 'v', a = topo[0][0], b = topo.at(-1)[0], ps = topo.map(([s, h]) => [(v ? b - s : s - a) / 100, (h - o.base) / 100]); if (v) ps.reverse(); if (Math.max(...ps.map(q => q[1])) < .005) continue;
+          parede({ eixo: o.eixo, pos: (o.c0 + o.c1) / 2, a, b, externa: true }, `${aqui}oitao:${o.eixo}:${o.c0}:${a}:${o.base}`, 'Oitão', lAndar, z(o.base), Math.max(...ps.map(q => q[1])), '.SOLIDWALL.', ps);
+        }
       }
     }
 
@@ -5031,7 +5227,7 @@ precision mediump float; void main(){}`;
   }
 
   function obraDe(planta, { nome = '', blocoExt = 'ceramico', blocoInt = 'ceramico' } = {}) {
-    const alt = txt(ALTURAS.parede), grupos = M.pisos(planta).flatMap((v, i) => gruposDe(v, planta.cima ? (i ? 'Primeiro andar: paredes ' : 'Térreo: paredes ') : 'Paredes ', { alt, blocoExt, blocoInt }));
+    const alt = txt(ALTURAS.parede), grupos = M.pisos(planta).flatMap((v, i) => gruposDe(v, planta.cima ? M.ANDARES[i] + ': paredes ' : 'Paredes ', { alt, blocoExt, blocoInt }));
     return { versao: 3, nome: (nome.trim() || planta.titulo || 'Casa do gerador de plantas').slice(0, 80), cliente: '', campos: { verga: 'pre' }, grupos, grupoAtual: 0, precos: {} };
   }
   function gruposDe(planta, rotulo, { alt, blocoExt, blocoInt }) {
@@ -5088,7 +5284,7 @@ precision mediump float; void main(){}`;
     const r = planta.recuos, o = planta.opcoes || {}, k = planta.cortes || {}, cortes = [k.x || 0, k.y || 0], tem = cortes.some(Boolean); // cortes: 0 é o lugar escolhido pelo app
     return para64(JSON.stringify([1, [planta.lote.L, planta.lote.P], r ? [r.frente, r.lado, r.fundo] : 0,
       [planta.partido, planta.posicao, planta.fundoCasa, planta.padrao].map(x => x || ''), [...[planta.invY, planta.espelho, o.cozinhaAberta, o.mcmv].map(x => x ? 1 : 0), ...(RUMOS.indexOf(planta.norte) > 0 ? [Math.max(0, TELHADOS.indexOf(planta.telhado)), RUMOS.indexOf(planta.norte)] : TELHADOS.indexOf(planta.telhado) > 0 ? [TELHADOS.indexOf(planta.telhado)] : [])],
-      planta.areaAlvo || 0, planta.titulo || '', comodosPara(planta.comodos), planta.ajustes || {}, uf, porM2, ...(planta.cima ? [[comodosPara(planta.cima.comodos), planta.cima.ajustes || {}]] : tem ? [0] : []), ...(tem ? [cortes] : [])]));
+      planta.areaAlvo || 0, planta.titulo || '', comodosPara(planta.comodos), planta.ajustes || {}, uf, porM2, ...(planta.cima ? [[planta.cima, planta.cima2].filter(Boolean).flatMap(q => [comodosPara(q.comodos), q.ajustes || {}])] : tem ? [0] : []), ...(tem ? [cortes] : [])]));
   }
 
   const exigir = ok => { if (!ok) throw new Error('link inválido'); };
@@ -5104,7 +5300,7 @@ precision mediump float; void main(){}`;
       exigir(/^(entrada|p:[a-z]+\d+\|[a-z]+\d+|f:[a-z]+\d+\|[a-z]+\d+|j:[a-z]+\d+:[NSLO](:[1-3])?|x:[a-z]+\d+|g:[a-z]+\d+|m:[a-z]+\d+)$/.test(k)); const v = a[k], n = {}; exigir(v && typeof v === 'object');
       if (k[0] === 'm') { // móveis arrumados à mão
         exigir(Array.isArray(v.l) && v.l.length <= 12);
-        s[k] = { tipo: um(v.tipo, Object.keys(M.TIPOS)), l: v.l.map(q => [um(q[0], Y().TIPOS), num(q[1], 1, 1000), num(q[2], 1, 1000), q[3] ? 1 : 0, um(q[4], ['N', 'S', 'L', 'O']), num(q[5], -20000, 20000), num(q[6], -20000, 20000)]) }; continue;
+        s[k] = { tipo: um(v.tipo, Object.keys(M.TIPOS)), l: v.l.map(q => [um(q[0], Y().TIPOS), num(q[1], 1, 1000), num(q[2], 1, 1000), q[3] ? 1 : 0, um(q[4], ['N', 'S', 'L', 'O']), num(q[5], -20000, 20000), num(q[6], -20000, 20000), ...(q[7] === undefined ? [] : [int(q[7], 0, 2)])]) }; continue;
       }
       if (v.modo !== undefined) n.modo = um(v.modo, ['porta', 'aberto', 'nenhuma', 'sim']);
       if (v.t !== undefined) n.t = num(v.t, 0, 1);
@@ -5126,7 +5322,7 @@ precision mediump float; void main(){}`;
       exigir(v === 1);
       const partidos = Object.keys(M.PARTIDOS), op = (x, l) => x === '' ? undefined : um(x, l);
       const planta = {
-        comodos: comodosDe(comodos), ...(cima ? { cima: { comodos: comodosDe(cima[0]), ajustes: ajustesDe(cima[1]) } } : {}),
+        comodos: comodosDe(comodos), ...(cima ? { cima: { comodos: comodosDe(cima[0]), ajustes: ajustesDe(cima[1]) } } : {}), ...(cima && cima[2] ? { cima2: { comodos: comodosDe(cima[2]), ajustes: ajustesDe(cima[3]) } } : {}),
         lote: { L: int(lote[0], 300, 20000), P: int(lote[1], 300, 20000) }, partido: op(nomes[0], partidos), invY: !!sins[0],
         posicao: op(nomes[1], ['solta', 'esquerda', 'direita', 'ambos']), fundoCasa: op(nomes[2], ['livre', 'quintal', 'colada']), areaAlvo: num(alvo, 0, 100000),
         ajustes: ajustesDe(aj), padrao: op(nomes[3], Object.keys(M.PADROES)), opcoes: { cozinhaAberta: !!sins[2], mcmv: !!sins[3] }, titulo: txt(titulo, 80), texto: ''
@@ -5137,7 +5333,7 @@ precision mediump float; void main(){}`;
       if (cortes) { const x = int(cortes[0], 0, 20000), y = int(cortes[1], 0, 20000); if (x || y) planta.cortes = { ...(x ? { x } : {}), ...(y ? { y } : {}) }; }
       if (sins[5]) planta.norte = RUMOS[int(sins[5], 1, RUMOS.length - 1)];
       for (const p of M.pisos(planta)) exigir(new Set(p.comodos.map(c => c.id)).size === p.comodos.length && M.valida(p.comodos, planta.lote) === null);
-      if (planta.cima) { const [a, b] = M.pisos(planta).map(p => p.comodos.filter(c => c.tipo === 'escada')); exigir(a.length === 1 && b.length === 1 && ['x', 'y', 'w', 'h', 'boca', 'inv'].every(k => a[0][k] === b[0][k])); } // a escada é a mesma nos dois andares
+      if (planta.cima) { const [a, ...bs] = M.pisos(planta).map(p => p.comodos.filter(c => c.tipo === 'escada')); exigir(a.length === 1 && bs.every(b => b.length === 1 && ['x', 'y', 'w', 'h', 'boca', 'inv'].every(k => a[0][k] === b[0][k]))); } // a escada é a mesma em todos os andares
       M.analisar(planta);
       const e = C.achar(uf);
       return { planta, uf: e ? uf : '', porM2: e ? e.valor : num(porM2, 100, 50000) };
@@ -5303,11 +5499,11 @@ precision mediump float; void main(){}`;
 
   const contas = { salas: 1, quartos: 3, suites: 1, banhos: 1, vagas: 1 };
   const CONTAS = [['salas', 'Salas (a 2ª é de TV)', 1, 2], ['quartos', 'Quartos, contando as suítes', 1, 5], ['suites', 'Suítes', 0, 5], ['banhos', 'Banheiros fora da suíte', 0, 3], ['vagas', 'Garagem, em carros', 0, 3]];
-  // Com primeiro andar, cada andar tem a sua conta: [térreo, primeiro andar]. A garagem continua em "contas".
-  const porAndar = [{ salas: 1, quartos: 0, suites: 0, banhos: 0 }, { quartos: 3, suites: 1, banhos: 1 }];
+  // Com andares em cima, cada um tem a sua conta: [térreo, primeiro, segundo]. A garagem continua em "contas".
+  const porAndar = [{ salas: 1, quartos: 0, suites: 0, banhos: 0 }, { quartos: 3, suites: 1, banhos: 1 }, { quartos: 1, suites: 1, banhos: 0 }];
   let semente = 1, opcoes = [], pedido = null, planta = null, uf = 'BR', porM2 = window.Custos.achar('BR').valor, sel = null, feitos = [], desfeitos = [], arrasto = null, analise = null, opcaoAtual = 0, obraId = window.Obra.novoId(), gerando = false;
-  let nivel = 0; // andar aberto no editor: 0 é o térreo, 1 é o primeiro andar
-  const NIVEL = ['Térreo', 'Primeiro andar'], aqui = () => M.piso(planta, nivel), parte = n => nivel ? n.cima : n; // aqui: o andar aberto, só para ler; parte: onde gravar em uma cópia
+  let nivel = 0; // andar aberto no editor: 0 é o térreo, 1 e 2 são os de cima
+  const NIVEL = M.ANDARES, aqui = () => M.piso(planta, nivel), parte = n => M.parteDe(n, nivel); // aqui: o andar aberto, só para ler; parte: onde gravar em uma cópia
   const daqui = () => analise.pisos[nivel].montada;
 
   /* ---------- geral ---------- */
@@ -5351,31 +5547,40 @@ precision mediump float; void main(){}`;
 
   /* ---------- formulário ---------- */
   const nCarros = n => n + (n === 1 ? ' carro' : ' carros'), tamGaragem = n => `${D.met(M.GARAGEM_W[n])} × ${D.met(M.VAGA.h)} m`;
-  const CIMA = { salaTV: 'cimaSalaTV', closet: 'cimaCloset', escritorio: 'cimaEscritorio', lavanderia: 'cimaLavanderia', lavabo: 'cimaLavabo', deposito: 'cimaDeposito', servico: 'cimaServico' }, doisAndares = () => $('#form').elements.andares.value === '2';
+  const POR_ANDAR = ['salaTV', 'closet', 'escritorio', 'lavanderia', 'lavabo', 'deposito', 'servico'], campo = (i, k) => $('#form').elements[i ? (i > 1 ? 'cima2' : 'cima') + k[0].toUpperCase() + k.slice(1) : k]; // caixinha de cada cômodo em cada andar
+  const nAndares = () => +$('#form').elements.andares.value, comAndar = () => nAndares() > 1, noAndar = i => 'no ' + NIVEL[i].toLowerCase(); let andaresAntes = 1;
   // Primeira divisão entre os andares: quartos em cima, com o banheiro deles; o segundo banheiro fica no térreo.
-  function dividirAndares(p) {
+  function dividirAndares(p, n = 2) {
     const baixo = p.banhos > 1 && p.quartos > p.suites ? 1 : p.quartos > p.suites ? 0 : p.banhos;
-    return [{ quartos: 0, suites: 0, banhos: baixo, salaTV: p.salas === 2, lavanderia: p.lavanderia, escritorio: p.escritorio, lavabo: p.lavabo, deposito: p.deposito, servico: p.servico, closet: false }, { quartos: p.quartos, suites: p.suites, banhos: p.banhos - baixo, closet: p.closet }];
+    const alto = { quartos: p.quartos, suites: p.suites, banhos: p.banhos - baixo, closet: p.closet };
+    return [{ quartos: 0, suites: 0, banhos: baixo, salaTV: p.salas === 2, lavanderia: p.lavanderia, escritorio: p.escritorio, lavabo: p.lavabo, deposito: p.deposito, servico: p.servico, closet: false }, ...(n > 2 ? partirAlto(alto) : [alto])];
   }
-  function porPisos([t, c]) {
-    const f = $('#form').elements; Object.assign(porAndar[0], { salas: t.salaTV ? 2 : 1, quartos: t.quartos, suites: t.suites, banhos: t.banhos }); Object.assign(porAndar[1], { quartos: c.quartos, suites: c.suites, banhos: c.banhos });
-    for (const k in CIMA) { f[CIMA[k]].checked = !!c[k]; if (k !== 'salaTV') f[k].checked = !!t[k]; }
+  // Divide um andar em dois: uma suíte sobe; sem suíte sobrando, sobe um quarto com banheiro; com um quarto só, sobe a sala de TV.
+  function partirAlto(a) {
+    if (a.quartos < 2) return [a, { quartos: 0, suites: 0, banhos: 0, salaTV: true, lavabo: true }];
+    if (a.suites) return [{ ...a, quartos: a.quartos - 1, suites: a.suites - 1, closet: false }, { quartos: 1, suites: 1, banhos: 0, closet: a.closet }];
+    return [{ ...a, quartos: a.quartos - 1 }, { quartos: 1, suites: 0, banhos: 1 }];
   }
-  // Junta os dois andares em uma casa só térrea.
-  const juntarAndares = ([t, c]) => { const r = { salas: t.salaTV || c.salaTV ? 2 : 1, quartos: t.quartos + c.quartos, suites: t.suites + c.suites, banhos: Math.min(3, t.banhos + c.banhos) }; for (const k in CIMA) if (k !== 'salaTV') r[k] = !!(t[k] || c[k]); return r; };
-  // andar: -1 na casa térrea; 0 ou 1 quando a conta é de um andar só
+  function porPisos(pisos) {
+    pisos.forEach((a, i) => { Object.assign(porAndar[i], { quartos: a.quartos, suites: a.suites, banhos: a.banhos, ...(i ? {} : { salas: a.salaTV ? 2 : 1 }) }); for (const k of POR_ANDAR) if (campo(i, k)) campo(i, k).checked = !!a[k]; }); // no térreo, a sala de TV é a segunda sala da conta
+  }
+  // Junta os cômodos de dois andares em um; juntarAndares põe tudo em uma casa só térrea.
+  const juntar = (a, b) => { const r = { quartos: Math.min(5, a.quartos + b.quartos), banhos: Math.min(3, a.banhos + b.banhos) }; r.suites = Math.min(r.quartos, a.suites + b.suites); for (const k of POR_ANDAR) r[k] = !!(a[k] || b[k]); return r; };
+  const juntarAndares = pisos => { const { salaTV, ...r } = pisos.reduce(juntar); return { salas: salaTV ? 2 : 1, ...r }; };
+  // andar: -1 na casa térrea; 0, 1 ou 2 quando a conta é de um andar só
   const linhas = (conta, quais, andar) => quais.map(([k, n, a, b]) => {
-      const c = k === 'vagas' ? contas : conta, outro = andar < 0 ? null : porAndar[1 - andar];
-      const max = k === 'suites' ? c.quartos : k === 'quartos' && outro ? b - outro.quartos : b, min = k === 'banhos' && c.suites < c.quartos ? 1 : k === 'quartos' && outro ? outro.quartos ? 0 : 1 : a;
-      c[k] = Math.max(min, Math.min(max, c[k])); const id = `c-${k}${andar > 0 ? '-cima' : ''}`;
-      return `<div class="conta"><span id="${id}">${n}</span><div role="group" aria-labelledby="${id}"><button type="button" data-k="${k}" data-d="-1" aria-label="Menos: ${n}${andar > 0 ? ', no primeiro andar' : ''}" ${c[k] <= min ? 'disabled' : ''}>−</button><output>${c[k]}</output><button type="button" data-k="${k}" data-d="1" aria-label="Mais: ${n}${andar > 0 ? ', no primeiro andar' : ''}" ${c[k] >= max ? 'disabled' : ''}>+</button></div></div>`;
+      const c = k === 'vagas' ? contas : conta, total = nAndares(), outro = andar < 0 ? null : { quartos: porAndar.slice(0, total).reduce((s, a, i) => i === andar ? s : s + a.quartos, 0) };
+      const max = k === 'suites' ? c.quartos : k === 'quartos' && outro ? Math.min(b, Math.max(0, (total > 2 ? 7 : b) - outro.quartos)) : b, min = k === 'banhos' && c.suites < c.quartos ? 1 : k === 'quartos' && outro ? outro.quartos ? 0 : 1 : a;
+      c[k] = Math.max(min, Math.min(max, c[k])); const id = `c-${k}${andar > 0 ? '-cima' + andar : ''}`, onde = andar > 0 ? ', ' + noAndar(andar) : '';
+      return `<div class="conta"><span id="${id}">${n}</span><div role="group" aria-labelledby="${id}"><button type="button" data-k="${k}" data-d="-1" aria-label="Menos: ${n}${onde}" ${c[k] <= min ? 'disabled' : ''}>−</button><output>${c[k]}</output><button type="button" data-k="${k}" data-d="1" aria-label="Mais: ${n}${onde}" ${c[k] >= max ? 'disabled' : ''}>+</button></div></div>`;
     }).join('');
   function pintarContas() {
-    const f = $('#form').elements, dois = doisAndares(); $('#cimaCampos').hidden = !dois; $('#rInc').textContent = dois ? 'Incluir no térreo' : 'Incluir';
+    const f = $('#form').elements, dois = comAndar(), tres = nAndares() > 2; andaresAntes = nAndares(); $('#cimaCampos').hidden = !dois; $('#cima2Campos').hidden = !tres; for (const o of fCom.andar.options) o.hidden = o.disabled = +o.value >= nAndares(); $('#rInc').textContent = dois ? 'Incluir no térreo' : 'Incluir';
     const casaDe = $(dois ? '#incTerreo' : '#incCasa'); if ($('#incluir').parentElement !== casaDe) casaDe.append($('#incluir'));
+    if (tres) $('#contasCima2').innerHTML = linhas(porAndar[2], CONTAS.slice(1, 4), 2);
     if (dois) { $('#contasCima').innerHTML = linhas(porAndar[1], CONTAS.slice(1, 4), 1); $('#contas').innerHTML = linhas(porAndar[0], CONTAS, 0); }
     else $('#contas').innerHTML = linhas(contas, CONTAS, -1);
-    for (const [k, q] of [['closet', dois ? porAndar[0].quartos : 1], ['cimaCloset', porAndar[1].quartos]]) { f[k].disabled = !q; if (!q) f[k].checked = false; } // closet só com quarto no mesmo andar
+    for (const [k, q] of [['closet', dois ? porAndar[0].quartos : 1], ['cimaCloset', porAndar[1].quartos], ['cima2Closet', porAndar[2].quartos]]) { f[k].disabled = !q; if (!q) f[k].checked = false; } // closet só com quarto no mesmo andar
     pintarProprios(); marcarMinimo();
     const alto = dois; $('#doAndar').hidden = !alto; $('#rCir').hidden = $('#opCir').hidden = $('#rLadoG').hidden = $('#opLadoG').hidden = alto;
     $('#tipoGaragem').hidden = !contas.vagas;
@@ -5383,8 +5588,11 @@ precision mediump float; void main(){}`;
   }
   $('#tipoGaragem').onchange = pintarContas;
   for (const r of $('#form').elements.andares) r.onchange = () => {
-    if (doisAndares()) { const f = $('#form').elements, p = { ...contas }; for (const k in CIMA) if (k !== 'salaTV') p[k] = f[k].checked; porPisos(dividirAndares(p)); }
-    else aplicar(juntarAndares(lerPisos()));
+    const n = nAndares(), antes = andaresAntes, eram = antes > 1 ? lerPisos(antes) : null;
+    if (n === 1) aplicar(juntarAndares(eram));
+    else if (!eram) { const p = { ...contas }; for (const k of POR_ANDAR) if (k !== 'salaTV') p[k] = campo(0, k).checked; porPisos(dividirAndares(p, n)); }
+    else porPisos(n > antes ? [eram[0], ...partirAlto(eram[1])] : [eram[0], juntar(eram[1], eram[2])]);
+    proprios.forEach(e => { e.andar = Math.min(e.andar || 0, n - 1); });
     pintarContas();
   };
   function notaOcupacao() {
@@ -5405,7 +5613,7 @@ precision mediump float; void main(){}`;
   async function verMinimo() {
     const vez = ++vezMinimo, f = $('#form').elements;
     if (DO_LOTE.some(k => f[k].value === '' || !f[k].validity.valid && !f[k].validity.stepMismatch)) { minimo = { chave: '' }; $('#notaLote').textContent = ''; return; }
-    if (altoVazio()) { minimo = { chave: '' }; $('#notaLote').textContent = ''; return; }
+    if (altoVazio() > 0) { minimo = { chave: '' }; $('#notaLote').textContent = ''; return; }
     const { fundo, ...p } = lerForm(), chave = JSON.stringify(p);
     if (chave !== minimo.chave) {
       const it = M.fundoMinimoPassos(p); let r;
@@ -5417,7 +5625,7 @@ precision mediump float; void main(){}`;
   const marcarMinimo = () => { clearTimeout(esperaMinimo); vezMinimo++; esperaMinimo = setTimeout(verMinimo, 350); };
   $('#form').addEventListener('input', marcarMinimo);
   $('#form').addEventListener('change', marcarMinimo);
-  for (const [onde, qual] of [['#contas', () => doisAndares() ? porAndar[0] : contas], ['#contasCima', () => porAndar[1]]]) $(onde).onclick = e => {
+  for (const [onde, qual] of [['#contas', () => comAndar() ? porAndar[0] : contas], ['#contasCima', () => porAndar[1]], ['#contasCima2', () => porAndar[2]]]) $(onde).onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const { k, d } = b.dataset;
     (k === 'vagas' ? contas : qual())[k] += +d; pintarContas();
     const mesmo = $(`${onde} [data-k=${k}][data-d="${d}"]`);
@@ -5470,20 +5678,20 @@ precision mediump float; void main(){}`;
   let proprios = [], destino = 'form';
   const PORTA = { livre: 'porta para a circulação ou a área social', cozinha: 'porta para a cozinha', dormir: 'porta para o quarto' };
   function pintarProprios() {
-    $('#proprios').innerHTML = proprios.map((e, i) => `<div class="proprio"><div><b>${esc(e.nome)}</b><span>${D.met(e.w)} × ${D.met(e.h)} m, ${doisAndares() ? (e.andar ? 'no primeiro andar, ' : 'no térreo, ') : ''}${PORTA[e.liga]}${e.janela ? '' : ', sem janela'}</span></div><button type="button" data-tirar="${i}" aria-label="Tirar ${esc(e.nome)}">Tirar</button></div>`).join('');
+    $('#proprios').innerHTML = proprios.map((e, i) => `<div class="proprio"><div><b>${esc(e.nome)}</b><span>${D.met(e.w)} × ${D.met(e.h)} m, ${comAndar() ? noAndar(e.andar || 0) + ', ' : ''}${PORTA[e.liga]}${e.janela ? '' : ', sem janela'}</span></div><button type="button" data-tirar="${i}" aria-label="Tirar ${esc(e.nome)}">Tirar</button></div>`).join('');
     marcarMinimo(); $('#criarForm').disabled = proprios.length >= M.EXTRAS;
   }
   $('#proprios').onclick = e => { const b = e.target.closest('[data-tirar]'); if (b) { proprios = proprios.filter((_, i) => i !== +b.dataset.tirar); pintarProprios(); $('#criarForm').focus(); } };
   const fCom = $('#formComodo').elements;
   function criarComodo(onde) {
-    destino = onde; $('#formComodo').reset(); $('#rotLiga').hidden = onde !== 'form'; $('#rotAndar').hidden = onde !== 'form' || !doisAndares(); $('#rotCoberto').hidden = onde === 'form'; $('#rotJanela').hidden = false;
+    destino = onde; $('#formComodo').reset(); $('#rotLiga').hidden = onde !== 'form'; $('#rotAndar').hidden = onde !== 'form' || !comAndar(); $('#rotCoberto').hidden = onde === 'form'; $('#rotJanela').hidden = false;
     $('#notaComodo').textContent = onde === 'form' ? 'Medidas internas. O gerador respeita a área e o menor lado, mas pode mudar o formato para encaixar.' : 'Medidas internas. Ele entra encostado na casa; depois, arraste e escolha as portas.';
     $('#dlgComodo').showModal();
   }
   $('#criarForm').onclick = () => criarComodo('form');
   $('#fecharComodo').onclick = () => $('#dlgComodo').close();
   fCom.liga.onchange = () => { fCom.janela.checked = fCom.liga.value === 'livre'; if (fCom.liga.value === 'cozinha') fCom.andar.value = '0'; };
-  fCom.andar.onchange = () => { if (fCom.andar.value === '1' && fCom.liga.value === 'cozinha') { fCom.liga.value = 'livre'; fCom.liga.onchange(); } }; // a cozinha fica no térreo
+  fCom.andar.onchange = () => { if (fCom.andar.value !== '0' && fCom.liga.value === 'cozinha') { fCom.liga.value = 'livre'; fCom.liga.onchange(); } }; // a cozinha fica no térreo
   fCom.coberto.onchange = () => { $('#rotJanela').hidden = !!fCom.coberto.value; };
   $('#formComodo').onsubmit = ev => {
     const nome = fCom.nome.value.trim(), c = { nome, w: M.r5(fCom.w.valueAsNumber * 100), h: M.r5(fCom.h.valueAsNumber * 100), janela: fCom.janela.checked, liga: fCom.liga.value, andar: +fCom.andar.value };
@@ -5494,16 +5702,14 @@ precision mediump float; void main(){}`;
   };
 
   const DEMAIS = [['deposito', 'o depósito'], ['despensa', 'a despensa'], ['servico', 'o quarto de serviço'], ['closet', 'o closet'], ['lavabo', 'o lavabo']];
-  function lerPisos() {
-    const f = $('#form').elements, [t, c] = porAndar, r = [{ quartos: t.quartos, suites: t.suites, banhos: t.banhos, salaTV: t.salas === 2 }, { quartos: c.quartos, suites: c.suites, banhos: c.banhos }];
-    for (const k in CIMA) { r[1][k] = f[CIMA[k]].checked; if (k !== 'salaTV') r[0][k] = f[k].checked; } return r;
-  }
-  const altoVazio = () => { if (!doisAndares()) return false; const c = lerPisos()[1]; return !Object.values(c).some(Boolean) && !proprios.some(e => e.andar); };
+  const lerPisos = (n = nAndares()) => porAndar.slice(0, n).map((a, i) => { const r = { quartos: a.quartos, suites: a.suites, banhos: a.banhos }; for (const k of POR_ANDAR) r[k] = campo(i, k) ? campo(i, k).checked : a.salas === 2; return r; });
+  // Qual andar de cima ficou sem nenhum cômodo; 0 se nenhum.
+  const altoVazio = () => comAndar() ? Math.max(0, lerPisos().findIndex((c, i) => i && !Object.values(c).some(Boolean) && !proprios.some(e => e.andar === i))) : 0;
   function lerForm() {
     const f = $('#form'), p = { ...contas, extras: proprios.map(e => ({ ...e })) };
     for (const k of ['posicao', 'fundoCasa', 'padrao', 'circulacao', 'garagem', 'ladoGaragem', 'andares', 'ocupacao']) p[k] = f.elements[k].value;
     for (const k of ['cozinhaAberta', 'jantar', 'lavanderia', ...DEMAIS.map(d => d[0]), 'escritorio', 'varanda', 'gourmet', 'mcmv', 'sacada']) p[k] = f.elements[k].checked;
-    if (p.andares === '2') p.pisos = lerPisos();
+    if (p.andares !== '1') p.pisos = lerPisos();
     for (const k of ['frente', 'fundo', 'recuoFrente', 'recuoLado', 'recuoFundo']) p[k] = f.elements[k].valueAsNumber;
     return p;
   }
@@ -5526,13 +5732,19 @@ precision mediump float; void main(){}`;
     if (p.varanda) ideias.push(['Tirar a varanda', { varanda: false }]);
     if (p.andares === '1' && p.quartos > 1) ideias.push(['Fazer com primeiro andar', { andares: '2', pisos: dividirAndares(p) }]);
     if (p.pisos) { // cada andar tem os seus cômodos
-      const [t, c] = p.pisos, com = (i, m) => ({ pisos: p.pisos.map((a, k) => k === i ? { ...a, ...m } : a) }), banho = a => a.quartos > a.suites ? Math.max(1, a.banhos) : a.banhos;
-      const passar = (de, para) => { const a = p.pisos[de], b = p.pisos[1 - de], s = a.suites === a.quartos ? 1 : 0, n = { ...a, quartos: a.quartos - 1, suites: a.suites - s }, m = { ...b, quartos: b.quartos + 1, suites: b.suites + s }; if (!n.quartos) n.closet = false; m.banhos = banho(m); const l = de ? [m, n] : [n, m]; ideias.push([`Passar ${s ? 'uma suíte' : 'um quarto'} para o ${para}`, { pisos: l }]); };
+      const tem = p.pisos.length, com = (i, m) => ({ pisos: p.pisos.map((a, k) => k === i ? { ...a, ...m } : a) }), banho = a => a.quartos > a.suites ? Math.max(1, a.banhos) : a.banhos;
+      const passar = (de, para) => { const a = p.pisos[de], b = p.pisos[para]; if (b.quartos > 4) return; const s = a.suites === a.quartos ? 1 : 0, n = { ...a, quartos: a.quartos - 1, suites: a.suites - s }, m = { ...b, quartos: b.quartos + 1, suites: b.suites + s }; if (!n.quartos) n.closet = false; m.banhos = banho(m); ideias.push([`Passar ${s ? 'uma suíte' : 'um quarto'} ${tem > 2 ? `do ${NIVEL[de].toLowerCase()} ` : ''}para o ${NIVEL[para].toLowerCase()}`, { pisos: p.pisos.map((x, k) => k === de ? n : k === para ? m : x) }]); };
       if (p.sacada) ideias.push(['Tirar a sacada', { sacada: false }]);
-      if (t.quartos) passar(0, 'primeiro andar'); if (c.quartos > 1) passar(1, 'térreo');
-      ideias.push(['Fazer só térrea', { andares: '1', ...juntarAndares(p.pisos) }]);
-      for (const [i, onde] of [[0, 'do térreo'], [1, 'do primeiro andar']]) for (const [k, n] of [['salaTV', 'a sala de TV'], ...DEMAIS, ['escritorio', 'o escritório'], ['lavanderia', 'a lavanderia']]) if (p.pisos[i][k] && !(k === 'lavanderia' && !c.lavanderia)) ideias.push([`Tirar ${n} ${onde}`, com(i, { [k]: false })]);
-      for (const [i, onde] of [[0, 'no térreo'], [1, 'no primeiro andar']]) { const a = p.pisos[i]; if (a.banhos > (a.quartos > a.suites ? 1 : 0)) ideias.push(['Ter um banheiro a menos ' + onde, com(i, { banhos: a.banhos - 1 })]); }
+      if (tem > 2) { // mais cômodos no segundo do que no primeiro deixa o primeiro grande demais
+        const troca = e => e.andar ? { ...e, andar: 3 - e.andar } : e; ideias.push(['Trocar o primeiro andar com o segundo', { pisos: [p.pisos[0], p.pisos[2], p.pisos[1]], extras: p.extras.map(troca) }]);
+        if (p.pisos[2].quartos > 1) passar(2, 1); if (p.pisos[1].quartos > 1) passar(1, 2);
+        ideias.push(['Fazer com dois pisos', { andares: '2', pisos: [p.pisos[0], juntar(p.pisos[1], p.pisos[2])], extras: p.extras.map(e => ({ ...e, andar: Math.min(1, e.andar || 0) })) }]);
+      }
+      if (p.pisos[0].quartos) passar(0, 1); if (p.pisos[1].quartos > 1) passar(1, 0);
+      if (p.pisos.reduce((s, a) => s + a.quartos, 0) < 6) ideias.push(['Fazer só térrea', { andares: '1', ...juntarAndares(p.pisos) }]);
+      const cada = p.pisos.map((_, i) => [i, 'do ' + NIVEL[i].toLowerCase()]);
+      for (const [i, onde] of cada) for (const [k, n] of [['salaTV', 'a sala de TV'], ...DEMAIS, ['escritorio', 'o escritório'], ['lavanderia', 'a lavanderia']]) if (p.pisos[i][k] && !(k === 'lavanderia' && !i && !p.pisos.slice(1).some(a => a.lavanderia))) ideias.push([`Tirar ${n} ${onde}`, com(i, { [k]: false })]);
+      for (const [i] of cada) { const a = p.pisos[i]; if (a.banhos > (a.quartos > a.suites ? 1 : 0)) ideias.push(['Ter um banheiro a menos ' + noAndar(i), com(i, { banhos: a.banhos - 1 })]); }
       if (p.despensa) ideias.push(['Tirar a despensa', { despensa: false }]);
     } else {
     if (p.salas === 2) ideias.push(['Tirar a sala de TV', { salas: 1 }]);
@@ -5543,8 +5755,8 @@ precision mediump float; void main(){}`;
     if (p.ocupacao !== 'variar') ideias.push(['Variar também o contorno da casa', { ocupacao: 'variar' }]);
     if (p.posicao !== 'varios') ideias.push(['Aceitar qualquer posição', { posicao: 'varios' }]);
     p.extras.forEach((e, i) => ideias.push(['Tirar ' + e.nome, { extras: p.extras.filter((_, j) => j !== i) }]));
-    if (p.pisos) { for (const [i, onde] of [[1, 'no primeiro andar'], [0, 'no térreo']]) { const a = p.pisos[i]; if (a.quartos && p.pisos[1 - i].quartos + a.quartos > 1) { const m = { ...a, quartos: a.quartos - 1 }; m.suites = Math.min(m.suites, m.quartos); if (!m.quartos) m.closet = false; ideias.push(['Ter um quarto a menos ' + onde, { pisos: p.pisos.map((x, k) => k === i ? m : x) }]); } }
-      return ideias.filter(([, m]) => !m.pisos || Object.values(m.pisos[1]).some(Boolean)); } // o primeiro andar não pode ficar vazio
+    if (p.pisos) { const total = p.pisos.reduce((s, a) => s + a.quartos, 0); for (let i = p.pisos.length - 1; i >= 0; i--) { const a = p.pisos[i]; if (a.quartos && total > 1) { const m = { ...a, quartos: a.quartos - 1 }; m.suites = Math.min(m.suites, m.quartos); if (!m.quartos) m.closet = false; ideias.push(['Ter um quarto a menos ' + noAndar(i), { pisos: p.pisos.map((x, k) => k === i ? m : x) }]); } }
+      return ideias.filter(([, m]) => !m.pisos || m.pisos.slice(1).every(a => Object.values(a).some(Boolean))); } // andar de cima não pode ficar vazio
     if (p.escritorio) ideias.push(['Tirar o escritório', { escritorio: false }]);
     if (p.suites) ideias.push(['Ter uma suíte a menos', { suites: p.suites - 1, banhos: Math.max(1, p.banhos) }]);
     if (p.quartos > 1) ideias.push(['Ter um quarto a menos', { quartos: p.quartos - 1, suites: Math.min(p.suites, p.quartos - 1) }]);
@@ -5556,12 +5768,12 @@ precision mediump float; void main(){}`;
     for (const [t, m] of ideiasPara(p)) { if ((await rodar({ ...p, ...m }, 1, 700)).plantas.length) bons.push([t, m]); if (bons.length === 3) break; }
     return bons;
   }
-  // Variedade: na casa térrea, quantos jeitos de organizar; com primeiro andar, quantas plantas (só há dois jeitos).
+  // Variedade: na casa térrea, quantos jeitos de organizar; com andares em cima, quantas plantas (só há dois jeitos).
   const variedade = l => l.some(p => p.cima) ? l.length : new Set(l.map(M.jeito)).size;
   // Quando saem poucas opções, ou todas do mesmo jeito, procura mudanças que tragam mais variedade. Roda com as opções já na tela.
   let vezDica = 0;
   async function dicas(feita) {
-    const vez = ++vezDica, el = $('#dicas'), p = pedido, dois = p.andares === '2', nome = n => dois ? n === 1 ? '1 planta' : n + ' plantas' : n === 1 ? '1 jeito' : n + ' jeitos';
+    const vez = ++vezDica, el = $('#dicas'), p = pedido, dois = p.andares !== '1', nome = n => dois ? n === 1 ? '1 planta' : n + ' plantas' : n === 1 ? '1 jeito' : n + ' jeitos';
     const botao = (t, f) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { if (!gerando) f(); }; return b; };
     const pintar = (texto, bs) => { el.replaceChildren(); if (feita) { const l = document.createElement('p'); l.append(`Mudança feita: ${feita.t}. `, botao('Desfazer', () => { aplicar(feita.volta); gerar(); })); el.append(l); } if (texto) { const l = document.createElement('p'); l.textContent = texto; el.append(l, ...bs); } el.hidden = !el.childNodes.length; };
     pintar(''); if (rodada > 1 ? opcoes.length > 2 : variedade(opcoes) > 2) return;
@@ -5589,7 +5801,7 @@ precision mediump float; void main(){}`;
   // As plantas já mostradas para este pedido ficam em "vistas": "Gerar outras" só traz plantas diferentes delas.
   let vistas = [], rodada = 1;
   async function buscar(aviso) {
-    const t0 = performance.now(), limite = pedido.andares === '2' ? 3 : 2, sobras = []; let r = null; const novas = [];
+    const t0 = performance.now(), limite = pedido.andares !== '1' ? 3 : 2, sobras = []; let r = null; const novas = [];
     for (let i = 0; i < (vistas.length ? 8 : 4); i++) { // um sorteio pode trazer pouca coisa nova: tenta outros, por até 4 segundos
       const q = await rodar(pedido, semente, 1500, aviso, [...vistas, ...novas.map(M.marca)]);
       if (!r || !novas.length) r = q; for (const p of q.plantas) if (novas.length < 6) (novas.filter(x => M.jeito(x) === M.jeito(p)).length < limite ? novas : sobras).push(p); // sem juntar muitas casas do mesmo jeito
@@ -5603,7 +5815,7 @@ precision mediump float; void main(){}`;
     if (gerando) return; vezDica++;
     const est = $('#estado'), f = $('#form'); est.className = ''; est.textContent = '';
     if (!numerosCertos([...f.querySelectorAll('input[type=number]')])) return;
-    if (altoVazio()) { est.className = 'ruim'; est.textContent = 'Escolha pelo menos um cômodo para o primeiro andar, ou marque “Só térreo”.'; ir('dados'); est.scrollIntoView({ block: 'center' }); return; }
+    const vazio = altoVazio(); if (vazio) { est.className = 'ruim'; est.textContent = `Escolha pelo menos um cômodo para o ${NIVEL[vazio].toLowerCase()}, ou marque menos andares.`; ir('dados'); est.scrollIntoView({ block: 'center' }); return; }
     gerando = true; $('#gerar').disabled = $('#outras').disabled = true;
     try {
       usarValor(f.elements.porM2.valueAsNumber); const novo = lerForm(); if (!outras || JSON.stringify(novo) !== JSON.stringify(pedido)) { vistas = []; rodada = 1; semente = 1; } else { semente++; rodada++; } pedido = novo;
@@ -5619,7 +5831,7 @@ precision mediump float; void main(){}`;
         est.textContent = 'Não coube. Procurando o que mudar…';
         const s = await sugerir(pedido);
         est.className = 'ruim';
-        est.textContent = s.length ? 'Esses cômodos não cabem no terreno com esses recuos. Uma destas mudanças resolve:' : 'Não achei uma planta com janelas a 1,50 m da divisa para este terreno. Diminua o programa ou confira os recuos.';
+        est.textContent = s.length ? (+pedido.andares === 3 ? 'Não achei uma casa de três pisos com os cômodos divididos assim neste terreno.' : 'Esses cômodos não cabem no terreno com esses recuos.') + ' Uma destas mudanças resolve:' : 'Não achei uma planta com janelas a 1,50 m da divisa para este terreno. Diminua o programa ou confira os recuos.';
         if (s.length) { est.append(document.createElement('br')); s.forEach(([t, m]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { aplicar(m); gerar(); }; est.append(b); }); }
         opcoes = []; ir('dados'); est.scrollIntoView({ block: 'center' }); return;
       }
@@ -5719,10 +5931,15 @@ precision mediump float; void main(){}`;
   }
   function mudar(nova, msg) { const antes = planta; feitos.push(planta); if (feitos.length > 100) feitos.shift(); desfeitos = []; planta = nova; guardar(); pintar(); mostrarDif(antes); if (msg) avisar(msg); }
   function ajustar(k, m) { const n = M.copiar(planta), a = parte(n).ajustes = parte(n).ajustes || {}; a[k] = { ...a[k], ...m }; mudar(n); }
-  const ERROS = { lote: 'Não cabe dentro do terreno.', pequeno: 'O cômodo ficaria estreito demais.', sobreposto: 'Ficaria por cima de outro cômodo.', escada: 'A escada é a mesma nos dois andares, e no outro andar não há lugar para essa mudança.' };
+  const ERROS = { lote: 'Não cabe dentro do terreno.', pequeno: 'O cômodo ficaria estreito demais.', sobreposto: 'Ficaria por cima de outro cômodo.', escada: 'A escada é a mesma em todos os andares, e em outro andar não há lugar para essa mudança.' };
   const comodo = id => aqui().comodos.find(c => c.id === id);
+  // Toque na escada, no passeio: no andar do meio, a metade do lance que sobe leva para cima e a outra, para baixo.
+  function paraOnde(q) {
+    if (!nivel) return 1; if (nivel + 1 === M.nPisos(planta)) return nivel - 1;
+    const m = M.meiaBoca(M.escadaDe(aqui()), 0), v = q[m.eixo === 'v' ? 1 : 0]; return v > m.a && v < m.b ? nivel + 1 : nivel - 1;
+  }
   function trocarAndar(n, manter) { // manter: não tira a pessoa do passeio
-    if (!planta.cima) n = 0; if (n === nivel) return; const dentro = manter && em3d && vista && vista.eu;
+    n = Math.min(n, M.nPisos(planta) - 1); if (n === nivel) return; const dentro = manter && em3d && vista && vista.eu;
     nivel = n; sel = null; pintar(); if (dentro && vista.eu) { const e = M.escadaDe(aqui()); if (e) vista.irPara(e.id); vista.avisarPasso(); }
   }
   $('#andares').onclick = e => { const b = e.target.closest('[data-nivel]'); if (b) trocarAndar(+b.dataset.nivel, true); };
@@ -5737,23 +5954,47 @@ precision mediump float; void main(){}`;
   const achaMovel = k => { const s = movelSel(k); return s && moveisDaqui().find(m => m.comodo === s.id && m.i === s.i); };
   // Devolve a planta com o móvel mexido, ou null se não houver lugar para ele.
   function comMovel(base, k, op) {
-    const { id, i } = movelSel(k), v = M.piso(base, nivel), g = M.montar(v), r = window.Moveis.mexer(v, g, mobilia(base, nivel, g).moveis, id, i, op); if (!r) return null;
+    const { id, i } = typeof k === 'string' ? movelSel(k) : k, v = M.piso(base, nivel), g = M.montar(v), r = window.Moveis.mexer(v, g, mobilia(base, nivel, g).moveis, id, i, op); if (!r) return null;
     const n = M.copiar(base), a = parte(n).ajustes = parte(n).ajustes || {}; a['m:' + id] = r; return n;
   }
   function girarMovel(k = sel) { const n = comMovel(planta, k, { girar: true }); if (n) mudar(n); else avisar('Não há espaço para girar este móvel aqui.'); }
+  const Maiu = t => t[0].toUpperCase() + t.slice(1);
+  const opModelos = c => { const gs = new Map(); for (const m of window.Moveis.modelosPara(c)) { if (!gs.has(m.grupo)) gs.set(m.grupo, []); gs.get(m.grupo).push(`<option value="${window.Moveis.MODELOS.indexOf(m)}">${esc(m.nome)} (${m.l} × ${m.p} cm)</option>`); } return [...gs].map(([g, l]) => `<optgroup label="${g}">${l.join('')}</optgroup>`).join(''); };
+  function trocarMovel(op, foco) {
+    const antes = achaMovel(sel), n = comMovel(planta, sel, { trocar: op }); if (!n) { pintar(); avisar('Não cabe neste cômodo com essas medidas. Tire ou mude outro móvel e tente de novo.'); }
+    else { mudar(n); const m = achaMovel(sel), falta = op.n === undefined ? 0 : op.n - window.Moveis.medidas(m.base.v).n; avisar(falta > 0 ? 'Trocado, mas sem espaço para ' + (op.n === falta ? 'criado-mudo.' : 'o segundo criado-mudo.') : m.base.lado !== antes.base.lado ? 'Trocado. Foi para outra parede, onde coube.' : 'Móvel trocado.'); }
+    $(foco)?.focus({ preventScroll: true });
+  }
+  function incluirMovel(id, m) {
+    const quantos = (window.Moveis.guardada(aqui(), comodo(id)) || { l: moveisDaqui().filter(x => x.comodo === id && x.i !== undefined) }).l.length;
+    if (quantos >= window.Moveis.MAX) { pintar(); return avisar(`São no máximo ${window.Moveis.MAX} móveis por cômodo.`); }
+    const n = comMovel(planta, { id, i: null }, { incluir: m }); if (!n) { pintar(); return avisar(`${m.nome} não cabe neste cômodo. Tire ou mude outro móvel e tente de novo.`); }
+    sel = `mv:${id}:${parte(n).ajustes['m:' + id].l.length - 1}`; mudar(n, `Incluído: ${m.nome.toLowerCase()}. Arraste para mudar o lugar.`); $('#painel [data-a=girarM]')?.focus({ preventScroll: true });
+  }
   function painelMovel(el, m) {
-    const c = comodo(m.comodo), cuida = window.Moveis.cuidados(daqui(), moveisDaqui(), c.id), v = m.base.v, nome = m.nome[0].toUpperCase() + m.nome.slice(1);
+    const c = comodo(m.comodo), cuida = window.Moveis.cuidados(daqui(), moveisDaqui(), c.id), v = m.base.v, nome = Maiu(m.nome), med = window.Moveis.medidas(v);
     el.innerHTML = `<div class="painel"><div class="cabp"><h2>${esc(nome)}</h2><button type="button" data-a="fechar">Fechar</button></div><p class="nota">${esc(c.nome)}. Espaço usado: ${D.met(v.l)} × ${D.met(v.p)} m.</p>
       <div class="bts"><button type="button" class="pri" data-a="girarM">Girar</button><button type="button" class="perigo" data-a="tirarM">Tirar móvel</button></div>
+      <label class="solto">Trocar por<select id="mvTroca"><option value="">Escolha um modelo</option>${opModelos(c)}</select></label>
+      <div class="linha"><label>${m.tipo === 'mesa' ? 'Comprimento do tampo' : m.tipo === 'cama' ? 'Largura do colchão' : 'Largura'} (cm)<input id="mvL" type="number" inputmode="numeric" step="1" min="${med.lims.l[0]}" max="${med.lims.l[1]}" value="${med.l}"></label><label>${m.tipo === 'mesa' ? 'Largura do tampo' : m.tipo === 'cama' ? 'Comprimento' : 'Profundidade'} (cm)<input id="mvP" type="number" inputmode="numeric" step="1" min="${med.lims.p[0]}" max="${med.lims.p[1]}" value="${med.p}"></label></div>
+      ${med.n === undefined ? '' : `<label class="solto">Criado-mudo<select id="mvN">${['Nenhum', 'Um', 'Dois'].map((t, i) => `<option value="${i}"${i === med.n ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`}
       <div class="passo" role="group" aria-label="Mover 5 cm">${[['-5,0', '←', 'esquerda'], ['5,0', '→', 'direita'], ['0,-5', '↑', 'o fundo'], ['0,5', '↓', 'a rua']].map(([d, s, n]) => `<button type="button" data-anda="${d}" aria-label="Mover 5 cm para ${n}">${s}</button>`).join('')}<span>5 cm por toque</span></div>
       ${cuida.length ? `<ul class="avisos">${cuida.map(t => `<li class="alerta">${esc(t)}</li>`).join('')}</ul>` : ''}
       <p class="nota">Arraste na planta. O móvel não entra em parede, na frente de porta nem em cima de outro.</p>
       <div class="bts"><button type="button" data-a="doComodo">Mudar o cômodo</button>${autoMoveis(c)}</div></div>`;
+    const agora = { tipo: m.tipo, l: med.l, p: med.p, ...(med.n === undefined ? {} : { n: med.n }) };
+    $('#mvTroca').onchange = e => { if (e.target.value) trocarMovel(window.Moveis.MODELOS[+e.target.value], '#mvTroca'); };
+    for (const [campo, k] of [['#mvL', 'l'], ['#mvP', 'p']]) $(campo).onchange = e => {
+      const x = Math.round(e.target.valueAsNumber), [a, b] = med.lims[k]; if (x === med[k]) return pintar();
+      if (!(x >= a && x <= b)) { pintar(); avisar(`Use de ${a} a ${b} cm.`); return $(campo)?.focus({ preventScroll: true }); }
+      trocarMovel({ ...agora, [k]: x }, campo);
+    };
+    if ($('#mvN')) $('#mvN').onchange = e => trocarMovel({ ...agora, n: +e.target.value, exato: true }, '#mvN');
   }
   const autoMoveis = c => window.Moveis.guardada(aqui(), c) ? `<button type="button" data-a="autoM" data-id="${c.id}">Arrumar no automático</button>` : '';
   function painelMoveis(c) { // no painel do cômodo: a lista, para escolher sem precisar acertar o toque
-    if (!$('#moveisPlanta').checked) return ''; const l = moveisDaqui().filter(m => m.comodo === c.id && m.i !== undefined), b = autoMoveis(c); if (!l.length && !b) return '';
-    return `<h3>Móveis</h3><div class="bts">${l.map(m => `<button type="button" data-movel="mv:${c.id}:${m.i}">${esc(m.nome[0].toUpperCase() + m.nome.slice(1))}</button>`).join('')}${b}</div>`;
+    if (!$('#moveisPlanta').checked) return ''; const l = moveisDaqui().filter(m => m.comodo === c.id && m.i !== undefined), b = autoMoveis(c); if (!window.Moveis.aceita(c)) return '';
+    return `<h3>Móveis</h3><label class="solto">Incluir móvel<select id="mvNovo"><option value="">Escolha um modelo</option>${opModelos(c)}</select></label>${l.length || b ? `<div class="bts">${l.map(m => `<button type="button" data-movel="mv:${c.id}:${m.i}">${esc(Maiu(m.nome))}</button>`).join('')}${b}</div>` : ''}`;
   }
   // Anda no sentido pedido até achar o próximo lugar livre, passando por cima do que estiver no caminho.
   function andarMovel(dx, dy) {
@@ -5773,8 +6014,8 @@ precision mediump float; void main(){}`;
   $('#cortesAuto').onclick = () => { const n = M.copiar(planta); delete n.cortes; mudar(n, 'Os cortes voltaram para o lugar automático.'); $('#verCortes').focus({ preventScroll: true }); };
 
   function pintarTela() {
-    if (!planta.cima) nivel = 0; analise = M.analisar(planta);
-    $('#andares').hidden = !planta.cima; for (const b of $('#andares').children) b.setAttribute('aria-pressed', +b.dataset.nivel === nivel);
+    nivel = Math.min(nivel, M.nPisos(planta) - 1); analise = M.analisar(planta);
+    $('#andares').hidden = !planta.cima; for (const b of $('#andares').children) b.hidden = +b.dataset.nivel >= M.nPisos(planta), b.setAttribute('aria-pressed', +b.dataset.nivel === nivel);
     if (em3d) pintar3d();
     const t = $('#tela'), w = t.clientWidth || 600, alt = innerHeight * .78, L = planta.lote.L + 190, P = planta.lote.P + 190;
     $('#vazio').hidden = em3d || !!planta.comodos.length;
@@ -5862,6 +6103,7 @@ precision mediump float; void main(){}`;
       ${c.tipo === 'escada' ? painelEscada(c) : '<div class="bts"><button type="button" class="perigo" data-a="excluir">Excluir cômodo</button></div>'}</div>`;
     $('#pNome').onchange = e => { const v = e.target.value.trim(); if (!v) return pintar(); const n = M.copiar(planta); parte(n).comodos.find(x => x.id === c.id).nome = v; mudar(n); };
     $('#pTipo').onchange = e => { const n = M.copiar(planta), cs = parte(n).comodos, x = cs.find(x => x.id === c.id), padrao = x.nome.startsWith(M.TIPOS[x.tipo].nome); x.tipo = e.target.value; if (padrao) x.nome = M.TIPOS[x.tipo].nome; delete x.dono; delete x.liga; delete x.janela; cs.forEach(o => { if (o.dono === c.id) delete o.dono; }); mudar(n); };
+    if ($('#mvNovo')) $('#mvNovo').onchange = e => { if (e.target.value) incluirMovel(c.id, window.Moveis.MODELOS[+e.target.value]); };
     if ($('#pPrecisa')) $('#pPrecisa').onchange = e => { const n = M.copiar(planta), x = parte(n).comodos.find(x => x.id === c.id); if (e.target.checked) delete x.janela; else x.janela = false; mudar(n); };
     const medir = (campo, dim, l1, l2) => { $(campo).onchange = e => {
       const v = e.target.valueAsNumber; if (!(v > 0)) return pintar();
@@ -5896,7 +6138,7 @@ precision mediump float; void main(){}`;
     const lote = `<div class="painel"><h2>Terreno</h2><div class="linha"><label>Frente do terreno (m)<input id="tL" type="number" inputmode="decimal" min="4" max="60" step="0.05" value="${planta.lote.L / 100}"></label><label>Fundo do terreno (m)<input id="tP" type="number" inputmode="decimal" min="8" max="120" step="0.05" value="${planta.lote.P / 100}"></label></div><p class="nota">A casa continua igual. Para plantas feitas sob medida para outro terreno, volte em Terreno e gere de novo.</p></div>`;
     const falta = M.faltando(planta), nomeF = { sala: 'Sala', cozinha: 'Cozinha', banho: 'Banheiro', quarto: 'Quarto' };
     const passos = falta.length ? `<div class="painel"><h2>O que falta na casa</h2><div class="bts">${falta.map((t, i) => `<button type="button"${i ? '' : ' class="pri"'} data-por="${t}">+ ${nomeF[t]}</button>`).join('')}</div><p class="nota">Cada cômodo entra encostado na casa. Toque nele para mudar o tamanho ou arraste para outro lugar. Para o resto, use "Adicionar cômodo".</p></div>` : '';
-    const andar = !analise.montada.fechados.length ? '' : `<div class="painel"><h2>Primeiro andar</h2><div class="bts">${planta.cima ? '<button type="button" class="perigo" data-a="tirarAndar">Tirar o primeiro andar</button>' : '<button type="button" data-a="criarAndar">Criar primeiro andar</button>'}</div><p class="nota">${planta.cima ? 'A escada é a mesma nos dois andares: mudar em um muda no outro. O tracejado cinza em cima mostra o térreo.' : 'Coloco a escada no melhor lugar livre ao lado da casa e uma circulação em cima. Depois você adiciona os quartos.'}</p></div>`;
+    const andar = !analise.montada.fechados.length ? '' : `<div class="painel"><h2>Andares</h2><div class="bts">${M.nPisos(planta) < 3 ? `<button type="button" data-a="criarAndar">Criar ${NIVEL[M.nPisos(planta)].toLowerCase()}</button>` : ''}${planta.cima ? `<button type="button" class="perigo" data-a="tirarAndar">Tirar o ${NIVEL[M.nPisos(planta) - 1].toLowerCase()}</button>` : ''}</div><p class="nota">${planta.cima ? 'A escada é a mesma em todos os andares: mudar em um muda nos outros. O tracejado cinza mostra o andar de baixo.' : 'Coloco a escada no melhor lugar livre ao lado da casa e uma circulação em cima. Depois você adiciona os quartos.'}</p></div>`;
     el.innerHTML = passos + andar + lote + painelNorte() + (!analise.montada.fechados.length ? '' : `<div class="painel"><h2>Casa no terreno</h2><div class="bts">${LUGARES.map(([k, n]) => `<button type="button" data-levar="${k}">${n}</button>`).join('')}</div>
       <div class="passo" role="group" aria-label="Mover 10 cm">${[['-10,0', '←', 'esquerda'], ['10,0', '→', 'direita'], ['0,-10', '↑', 'o fundo'], ['0,10', '↓', 'a rua']].map(([d, s, n]) => `<button type="button" data-passo="${d}" aria-label="Mover 10 cm para ${n}">${s}</button>`).join('')}<span>10 cm por toque</span></div></div>`);
     $('#norte').onchange = e => { const n = M.copiar(planta); if (e.target.value) n.norte = e.target.value; else delete n.norte; mudar(n); $('#norte')?.focus({ preventScroll: true }); };
@@ -5937,9 +6179,9 @@ precision mediump float; void main(){}`;
     if (a === 'parede') return escolherParede(sel);
     if (a === 'fechar') { sel = null; pintar(); }
     if (a === 'inverter') { const p = daqui().passagens.find(p => p.k === sel); ajustar(sel, { inv: !p.inv }); }
-    if (a === 'criarAndar') { const r = M.criarAndar(planta); if (r.erro) return avisar('Não achei lugar para a escada encostada na casa. Libere uns 2 × 3,30 m ao lado da sala ou gere de novo em Terreno, com primeiro andar.'); nivel = 1; sel = null; mudar(r.planta, (r.moveu ? 'Cheguei a casa para o lado para caber a escada. ' : '') + 'Primeiro andar criado. Agora adicione os quartos.'); }
-    if (a === 'tirarAndar') { nivel = 0; sel = null; mudar(M.tirarAndar(planta).planta, 'Primeiro andar e escada tirados. Use Desfazer para voltar.'); }
-    if (a === 'lance' || a === 'boca') { const n = M.copiar(planta); for (const e of [M.escadaDe(n), M.escadaDe(n.cima || n)]) if (a === 'lance') e.inv = !e.inv; else e.boca = { N: 'S', S: 'N', L: 'O', O: 'L' }[e.boca]; mudar(n); }
+    if (a === 'criarAndar') { const r = M.criarAndar(planta), novo = M.nPisos(planta); if (r.erro) return avisar(novo > 1 ? 'Não há lugar para a circulação na frente da escada. Mude a escada de lugar e tente de novo.' : 'Não achei lugar para a escada encostada na casa. Libere uns 2 × 3,30 m ao lado da sala ou gere de novo em Terreno, com primeiro andar.'); nivel = novo; sel = null; mudar(r.planta, (r.moveu ? 'Cheguei a casa para o lado para caber a escada. ' : '') + NIVEL[novo] + ' criado. Agora adicione os quartos.'); }
+    if (a === 'tirarAndar') { const tres = !!planta.cima2; nivel = 0; sel = null; mudar(M.tirarAndar(planta).planta, (tres ? 'Segundo andar tirado.' : 'Primeiro andar e escada tirados.') + ' Use Desfazer para voltar.'); }
+    if (a === 'lance' || a === 'boca') { const n = M.copiar(planta); for (const e of M.tudo(n).filter(c => c.tipo === 'escada')) if (a === 'lance') e.inv = !e.inv; else e.boca = { N: 'S', S: 'N', L: 'O', O: 'L' }[e.boca]; mudar(n); }
     if (a === 'portao') { ajustar('g:' + sel, { modo: 'sim' }); if (!daqui().passagens.some(p => p.k === 'g:' + sel)) avisar('Não há parede livre no lado da rua para o portão.'); }
     if (a === 'tirarJ') { const k = sel; sel = null; ajustar(k, { modo: 'nenhuma' }); }
     if (a === 'excluir') excluir();
@@ -6047,7 +6289,7 @@ precision mediump float; void main(){}`;
   $('#desfazer').onclick = () => voltar(feitos, desfeitos);
   $('#refazer').onclick = () => voltar(desfeitos, feitos);
   $('#espelhar').onclick = () => { if (sel && !comodo(sel)) sel = null; mudar(M.espelhar(planta)); };
-  // No térreo não há sacada; no primeiro andar não há garagem, varanda nem pátio. A escada entra e sai com o primeiro andar.
+  // No térreo não há sacada; nos andares de cima não há garagem, varanda nem pátio. A escada entra e sai com o primeiro andar.
   const SO_TERREO = ['garagem', 'garagemF', 'varanda', 'gourmet', 'patio', 'jardim', 'deck', 'vagaD'];
   let tiposDe = -1;
   function listarTipos() { if (tiposDe === nivel) return; tiposDe = nivel;
@@ -6094,14 +6336,14 @@ precision mediump float; void main(){}`;
     $('#passeio').hidden = $('#irRot').hidden = !d; $('.cams').hidden = d;
     $('#porFora').setAttribute('aria-pressed', !d); $('#porDentro').setAttribute('aria-pressed', d);
     $('#porDentro').disabled = !daqui().fechados.length;
-    if (em3d) $('#dica').textContent = d ? 'Toque no chão para ir até lá. Arraste a imagem para olhar em volta. A bolinha também anda e, no teclado, W A S D e as setas.' + (planta.cima ? ' Para mudar de andar, toque na escada ou nos botões Térreo e Primeiro andar.' : '') : DICA3D;
+    if (em3d) $('#dica').textContent = d ? 'Toque no chão para ir até lá. Arraste a imagem para olhar em volta. A bolinha também anda e, no teclado, W A S D e as setas.' + (planta.cima ? ' Para mudar de andar, toque na escada ou nos botões com o nome deles.' + (planta.cima2 ? ' No primeiro andar, um lance sobe e o outro desce.' : '') : '') : DICA3D;
     if (!d) return;
     const cs = aqui().comodos, x0 = Math.min(...cs.map(c => c.x)), y0 = Math.min(...cs.map(c => c.y)), x1 = Math.max(...cs.map(c => c.x + c.w)), y1 = Math.max(...cs.map(c => c.y + c.h));
     $('#mapinha').innerHTML = `<svg viewBox="${x0 - 20} ${y0 - 20} ${x1 - x0 + 40} ${y1 - y0 + 40}">${cs.map(c => `<rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" fill="${M.TIPOS[c.tipo].cor}" stroke="#41504c" stroke-width="12"/>`).join('')}<g id="euMapa"><path d="M0 -75 L42 45 L0 22 L-42 45 Z" fill="#b3321f" stroke="#fff" stroke-width="12"/></g></svg>`;
     const itens = analise.pisos.map(({ montada: g }, i) => [...g.fechados, ...g.abertos.filter(M.comPorta)].map(c => `<option value="${i}|${esc(c.id)}">${esc(c.nome)}</option>`).join(''));
     $('#irPara').innerHTML = planta.cima ? itens.map((t, i) => `<optgroup label="${NIVEL[i]}">${t}</optgroup>`).join('') : itens[0];
-    vista.aoEscada = planta.cima ? () => trocarAndar(1 - nivel, true) : null;
-    vista.aoTerminar = () => { if (planta.cima && !nivel) { trocarAndar(1, true); vista.passear(); } }; // o passeio automático continua no andar de cima
+    vista.aoEscada = planta.cima ? q => trocarAndar(paraOnde(q), true) : null;
+    vista.aoTerminar = () => { if (nivel + 1 < M.nPisos(planta)) { trocarAndar(nivel + 1, true); vista.passear(); } }; // o passeio automático continua no andar de cima
     vista.aoAndar = (e, c) => {
       const nome = c ? c.nome : 'Fora da casa', o = $('#onde'); if (o.textContent !== nome) { o.textContent = nome; if (c && (!M.aberto(c) || M.comPorta(c))) $('#irPara').value = nivel + '|' + c.id; }
       const m = $('#euMapa'); if (m) m.setAttribute('transform', `translate(${e.x.toFixed(1)} ${e.y.toFixed(1)}) rotate(${(-sentido(e.az) * 180 / Math.PI).toFixed(1)})`);
