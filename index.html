@@ -370,6 +370,7 @@ dialog::backdrop{background:#1d2b2880}
       <button type="button" id="espelhar">Espelhar</button>
       <button type="button" id="abrirPdf" class="pri">Baixar PDF</button>
       <button type="button" id="baixarDxf">Baixar DXF</button>
+      <button type="button" id="baixarIfc">Baixar IFC</button>
       <button type="button" id="compartilhar">Compartilhar</button>
       <button type="button" id="abrirCalc">Enviar para a Calculadora</button>
       <label class="add"><span class="oculto">Adicionar cômodo</span><select id="adicionar"></select></label>
@@ -2257,7 +2258,7 @@ dialog::backdrop{background:#1d2b2880}
     return { planta: n, id: melhor.c.id, virado: !!op.virado, livre: melhor.livre, v: melhor.v };
   }
 
-  const api = { arrumar, sorteio, ACESSO, paredes, porJanela, solto, ceder, confere, jeito, marca, arranjo, retrato, diferenca, IGUAL, PISO, ESPELHOS, piso, pisos, tudo, temCima, escada, escadaDe, meiaBoca, trecho, noPiso, criarAndar, tirarAndar, foraDe, BANHOS, PORTAO, ehGaragem, VAGA, GARAGEM_W, vagas, EXTRAS, EXTRA_LADO, LIGA, PAREDE, JANELA_DIVISA, TIPOS, PADROES, PARTIDOS, gerar, gerarPassos, fundoMinimo, fundoMinimoPassos, montar, analisar, custo, comPorta, coberto, mudarTerreno, moverParede, espelhar, deslocar, levar, quintal, vazia, faltando, adicionar, valida, comum, sobrepoe, areaInt, menorInt, aberto, copiar, chave, normalizar, r5 };
+  const api = { arrumar, subtrair, sorteio, ACESSO, paredes, porJanela, solto, ceder, confere, jeito, marca, arranjo, retrato, diferenca, IGUAL, PISO, ESPELHOS, piso, pisos, tudo, temCima, escada, escadaDe, meiaBoca, trecho, noPiso, criarAndar, tirarAndar, foraDe, BANHOS, PORTAO, ehGaragem, VAGA, GARAGEM_W, vagas, EXTRAS, EXTRA_LADO, LIGA, PAREDE, JANELA_DIVISA, TIPOS, PADROES, PARTIDOS, gerar, gerarPassos, fundoMinimo, fundoMinimoPassos, montar, analisar, custo, comPorta, coberto, mudarTerreno, moverParede, espelhar, deslocar, levar, quintal, vazia, faltando, adicionar, valida, comum, sobrepoe, areaInt, menorInt, aberto, copiar, chave, normalizar, r5 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.Motor = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -3158,6 +3159,10 @@ dialog::backdrop{background:#1d2b2880}
       if (vaos.some(v => x > v[0] && x < v[2] && y > v[1] && y < v[3])) return false;
       return g.fechados.some(r => x > r.x - T && x < r.x + r.w + T && y > r.y - T && y < r.y + r.h + T && !(x > r.x + T && x < r.x + r.w - T && y > r.y + T && y < r.y + r.h - T));
     };
+    return tracar(xs, ys, cheia);
+  }
+  // Polilinhas fechadas em volta das casas cheias de um quadriculado; por fora giram para um lado e em volta de um furo, para o outro.
+  function tracar(xs, ys, cheia) {
     const grade = xs.slice(1).map((_, i) => ys.slice(1).map((_, j) => cheia(i, j))), C = (i, j) => !!(grade[i] && grade[i][j]);
     // Arestas com a parede sempre do mesmo lado; cada uma vira um passo do contorno.
     const saem = new Map(), por = (a, b, c, d) => { const k = a + ',' + b; if (!saem.has(k)) saem.set(k, []); saem.get(k).push([c, d]); };
@@ -3375,7 +3380,7 @@ dialog::backdrop{background:#1d2b2880}
     return u;
   }
 
-  const api = { gerarDXF, contornos, CAMADAS };
+  const api = { gerarDXF, contornos, tracar, CAMADAS };
   if (no) module.exports = api; else raiz.PlantaDXF = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -3946,7 +3951,58 @@ dialog::backdrop{background:#1d2b2880}
     return r;
   }
 
-  const api = { telhado, TIPOS, INCLINA, BEIRAL, SOBE };
+  /* ---------- águas sem sobrepor, para o IFC ---------- */
+  // Polígonos convexos no plano. corta: a parte de p onde f(x, y) >= 0, com f linear.
+  const areaDe = v => v.reduce((s, p, i) => { const q = v[(i + 1) % v.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
+  const corta = (p, f) => { const r = []; p.forEach((a, i) => { const b = p[(i + 1) % p.length], u = f(a), v = f(b); if (u >= 0) r.push(a); if ((u > 0 && v < 0) || (u < 0 && v > 0)) { const t = u / (u - v); r.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } }); return r.length > 2 && Math.abs(areaDe(r)) > .5 ? r : null; };
+  const tiraDe = (ps, c) => ps.flatMap(p => { // ps menos o convexo c
+    const s = Math.sign(areaDe(c)), fora = []; let resto = p;
+    for (let i = 0; i < c.length && resto; i++) { const a = c[i], b = c[(i + 1) % c.length], f = q => s * ((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])), o = corta(resto, q => -f(q)); if (o) fora.push(o); resto = corta(resto, f); }
+    return resto ? fora : [p];
+  });
+  // Junta pedaços vizinhos: as arestas que aparecem nos dois sentidos somem e sobra o contorno, com os furos girando ao contrário.
+  function juntar(ps) {
+    const R = v => Math.round(v * 1e3) / 1e3, K = p => p[0] + ',' + p[1], pol = ps.map(p => { const q = p.map(c => c.map(R)); return areaDe(q) < 0 ? q.reverse() : q; }), pts = [...new Map(pol.flat().map(p => [K(p), p])).values()], saem = new Map();
+    for (const p of pol) p.forEach((a, i) => {
+      const b = p[(i + 1) % p.length], c = Math.hypot(b[0] - a[0], b[1] - a[1]); if (c < .01) return; const u = [(b[0] - a[0]) / c, (b[1] - a[1]) / c], ao = q => (q[0] - a[0]) * u[0] + (q[1] - a[1]) * u[1];
+      const l = [a, ...pts.filter(q => ao(q) > .005 && ao(q) < c - .005 && Math.abs((q[0] - a[0]) * u[1] - (q[1] - a[1]) * u[0]) < .005).sort((m, n) => ao(m) - ao(n)), b];
+      for (let j = 0; j + 1 < l.length; j++) { const k = K(l[j]) + ';' + K(l[j + 1]), v = K(l[j + 1]) + ';' + K(l[j]); if (saem.has(v)) saem.delete(v); else saem.set(k, [l[j], l[j + 1]]); }
+    });
+    const de = new Map(), voltas = []; for (const [a, b] of saem.values()) { if (!de.has(K(a))) de.set(K(a), []); de.get(K(a)).push(b); }
+    for (const [k0, l0] of de) while (l0.length) {
+      const v = [k0.split(',').map(Number)]; let d = null;
+      for (;;) {
+        const p = v.at(-1), op = de.get(K(p)); if (!op || !op.length) throw new Error('contorno aberto no telhado'); let n = 0;
+        if (op.length > 1 && d) { const giro = q => { const e = [q[0] - p[0], q[1] - p[1]]; return Math.atan2(d[0] * e[1] - d[1] * e[0], d[0] * e[0] + d[1] * e[1]); }; op.forEach((q, i) => { if (giro(q) > giro(op[n])) n = i; }); }
+        const q = op.splice(n, 1)[0]; d = [q[0] - p[0], q[1] - p[1]]; if (K(q) === k0) break; v.push(q);
+      }
+      const limpa = v.filter((q, i) => { const a = v.at(i - 1), b = v[(i + 1) % v.length], c = Math.hypot(b[0] - a[0], b[1] - a[1]); return c < .01 || Math.abs((q[0] - a[0]) * (b[1] - a[1]) - (q[1] - a[1]) * (b[0] - a[0])) / c > .004; });
+      if (limpa.length > 2 && Math.abs(areaDe(limpa)) > .5) voltas.push(limpa);
+    }
+    return voltas;
+  }
+  const noPoligono = (v, x, y) => v.reduce((d, p, i) => { const q = v[(i + 1) % v.length]; return (p[1] > y) !== (q[1] > y) && x < (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]) + p[0] ? !d : d; }, false);
+  // Voltas soltas viram peças: [{ fora, furos }]
+  function pecas(voltas) {
+    const fora = voltas.filter(v => areaDe(v) > 0).map(v => ({ fora: v, furos: [] }));
+    for (const f of voltas.filter(v => areaDe(v) < 0)) { // um ponto logo ao lado da primeira aresta, dentro do furo
+      const [a, b] = f, c = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (a[0] + b[0]) / 2 + (b[1] - a[1]) / c * .02, y = (a[1] + b[1]) / 2 - (b[0] - a[0]) / c * .02, dono = fora.filter(o => noPoligono(o.fora, x, y)).sort((m, n) => areaDe(m.fora) - areaDe(n.fora))[0]; if (!dono) throw new Error('furo sem peça'); dono.furos.push(f);
+    }
+    return fora;
+  }
+  // Só a água mais alta de cada ponto, uma peça por plano: [{ cai, n, z(x, y), fora, furos }]. tirar: caixas onde não há telha (as muretas).
+  function aguas(faces, tirar = []) {
+    const fs = faces.filter(f => f.tipo === 'telha').map(f => { const [x, y, z] = f.p[0], gx = -f.n[0] / f.n[2], gy = -f.n[1] / f.n[2]; return { cai: f.cai, n: f.n, gx, gy, c: z - gx * x - gy * y, p: f.p.map(q => [q[0], q[1]]) }; }), planos = new Map();
+    fs.forEach((f, i) => {
+      let ps = [f.p];
+      fs.forEach((g, j) => { if (i === j || !ps.length) return; const dx = g.gx - f.gx, dy = g.gy - f.gy, dc = g.c - f.c, igual = Math.abs(dx) + Math.abs(dy) < 1e-6; if (igual && (Math.abs(dc) < .01 ? j > i : dc < 0)) return; const c = igual ? g.p : corta(g.p, q => dx * q[0] + dy * q[1] + dc); if (c) ps = tiraDe(ps, c); });
+      for (const r of tirar) ps = tiraDe(ps, [[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1]]);
+      const k = [f.gx, f.gy, f.c].map(v => v.toFixed(2)).join(); if (!planos.has(k)) planos.set(k, { ...f, ps: [] }); planos.get(k).ps.push(...ps);
+    });
+    return [...planos.values()].flatMap(f => pecas(juntar(f.ps)).map(o => ({ cai: f.cai, n: f.n, gx: f.gx, gy: f.gy, z: (x, y) => f.gx * x + f.gy * y + f.c, ...o })));
+  }
+
+  const api = { telhado, aguas, pecas, regiao, maiores, TIPOS, INCLINA, BEIRAL, SOBE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.Telhado = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -4665,6 +4721,267 @@ precision mediump float; void main(){}`;
 
   const api = { quadro, desviar, angulo, rumoDe, solDaTarde, RUMOS };
   if (no) module.exports = api; else raiz.Quadro = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* Exporta a casa em IFC4 (o formato BIM que o Revit, o ArchiCAD e outros abrem), em metros e no tamanho real.
+ * Saem, por andar, paredes, portas, janelas, lajes, pilares, vigas, escada, guarda-corpo e ambientes, e o telhado escolhido na planta. */
+(function (raiz) {
+  'use strict';
+  const no = typeof module !== 'undefined' && module.exports, de = (f, n) => no ? require(f) : raiz[n];
+  const M = de('./motor.js', 'Motor'), MEIA = M.PAREDE / 2, T = () => de('./telhado.js', 'Telhado');
+  const PISO = 10, FORRO = 8, TELHA = 4, VIGA = 235; // espessuras do piso, do forro e da telha e altura de baixo da viga, em cm: só indicação
+
+  /* ---------- geometria, em cm e com o y da planta ---------- */
+  const cx = (c, e = 0) => ({ x0: c.x - e, x1: c.x + c.w + e, y0: c.y - e, y1: c.y + c.h + e });
+  const caixaDe = (w, f = MEIA) => w.eixo === 'h' ? { x0: w.a, x1: w.b, y0: w.pos - f, y1: w.pos + f } : { x0: w.pos - f, x1: w.pos + f, y0: w.a, y1: w.b };
+
+  // Paredes sem sobrepor: cada trecho é externo ou interno, para no vão aberto e, no encontro de duas, uma passa e a outra encosta.
+  function paredes(g) {
+    const linhas = new Map(), dentro = (x, y) => g.fechados.some(r => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h);
+    const borda = (eixo, pos, a, b) => { const k = eixo + pos; if (!linhas.has(k)) linhas.set(k, { eixo, pos, t: [] }); linhas.get(k).t.push([a, b]); };
+    for (const r of g.fechados) { borda('h', r.y, r.x, r.x + r.w); borda('h', r.y + r.h, r.x, r.x + r.w); borda('v', r.x, r.y, r.y + r.h); borda('v', r.x + r.w, r.y, r.y + r.h); }
+    let ws = [];
+    for (const { eixo, pos, t } of linhas.values()) {
+      const cortes = [...new Set(t.flat())].sort((a, b) => a - b), l = [];
+      for (let i = 0; i + 1 < cortes.length; i++) {
+        const a = cortes[i], b = cortes[i + 1], m = (a + b) / 2; if (!t.some(q => q[0] < m && q[1] > m)) continue;
+        const lado = d => eixo === 'h' ? dentro(m, pos + d) : dentro(pos + d, m), externa = !(lado(1) && lado(-1)), u = l.at(-1);
+        if (u && u.b === a && u.externa === externa) u.b = b; else l.push({ eixo, pos, a, b, externa });
+      }
+      // Cada ponta avança meia parede; onde a parede externa vira interna, o canto fica com a externa.
+      const c = l.map((w, i) => { const antes = l[i - 1], depois = l[i + 1], ganha = v => !v || w.externa; return { ...w, a: w.a + (antes && antes.b === w.a && !ganha(antes) ? MEIA : -MEIA), b: w.b + (depois && depois.a === w.b && !ganha(depois) ? -MEIA : MEIA) }; });
+      const livres = g.passagens.filter(o => o.modo === 'aberto' && o.eixo === eixo && o.pos === pos).map(o => ({ a: o.ini + .5, b: o.ini + o.larg - .5 })); // de face a face, como no DXF
+      ws.push(...c.flatMap(w => M.subtrair([w], livres).map(s => ({ ...w, a: s.a, b: s.b }))));
+    }
+    const vs = ws.filter(w => w.eixo === 'v'), hs = ws.filter(w => w.eixo === 'h'), tira = new Map(ws.map(w => [w, []]));
+    for (const h of hs) for (const v of vs) {
+      if (h.b <= v.pos - MEIA || h.a >= v.pos + MEIA || v.b <= h.pos - MEIA || v.a >= h.pos + MEIA) continue;
+      const passa = (w, p) => w.a < p - MEIA && w.b > p + MEIA, ph = passa(h, v.pos), pv = passa(v, h.pos);
+      const cede = ph !== pv ? (ph ? v : h) : v.externa && !h.externa ? h : v, p = cede === v ? h.pos : v.pos; tira.get(cede).push({ a: p - MEIA, b: p + MEIA });
+    }
+    return ws.flatMap(w => M.subtrair([w], tira.get(w)).map(s => ({ ...w, a: s.a, b: s.b }))).filter(w => w.b - w.a > .5);
+  }
+
+  // Contornos de uma região: [{ fora, furos }]
+  const contornos = (sim, nao) => { const r = T().regiao(sim, nao); return T().pecas(de('./dxf.js', 'PlantaDXF').tracar(r.xs, r.ys, r.em)); };
+
+  // Tudo o que vai para o arquivo, ainda sem o formato dele: uma lista por andar, com as alturas contadas do piso do andar.
+  function partes(planta, tipo = planta.telhado || 'quatro') {
+    const pisos = M.pisos(planta), { ALTURAS, volumes } = de('./tres.js', 'Tres'), H = ALTURAS.parede, marcas = de('./quadro.js', 'Quadro').quadro(planta).marcas, casas = pisos.map(p => p.comodos.filter(c => !M.aberto(c)).map(r => cx(r, MEIA)));
+    const cima = planta.cima ? planta.cima.comodos : [], alto = cima.map(c => cx(c, M.aberto(c) ? 0 : MEIA)), T1 = T().telhado(planta, tipo);
+    return pisos.map((p, k) => {
+      const g = M.montar(p), zero = k * M.PISO, casa = casas[k], cod = new Map(marcas[k].map(m => [m.k, m.cod])), ws = paredes(g), sobre = k ? [] : alto;
+      const vaos = [...g.passagens.filter(o => o.modo !== 'aberto').map(o => ({ o, tipo: o.modo, z0: 0, z1: o.modo === 'portao' ? ALTURAS.portao : ALTURAS.porta })), ...g.janelas.map(o => ({ o, tipo: 'janela', z0: o.alta ? ALTURAS.peitorilBanho : ALTURAS.peitoril, z1: ALTURAS.porta }))].map(v => {
+        const { o } = v, para = o.para && g.porId[o.para], w = ws.find(w => w.eixo === o.eixo && w.pos === o.pos && w.a <= o.ini + .01 && w.b >= o.ini + o.larg - .01); if (!w) throw new Error('vão sem parede: ' + o.k);
+        return { ...v, w, k: o.k, a: o.ini, larg: o.larg, cod: cod.get(o.k), externo: !o.b, dir: para ? ((o.eixo === 'v' ? para.x : para.y) >= o.pos ? 1 : -1) : 1, dobra: o.inv ? o.ini + o.larg : o.ini };
+      });
+      const lajes = [], laje = (nome, tipo, k, z0, z1, cs, externa) => cs.forEach((c, i) => lajes.push({ nome, tipo, k: k + i, z0, z1, externa, ...c }));
+      if (k) laje('Laje do primeiro andar', 'FLOOR', 'laje', H - M.PISO, 0, contornos(alto, cima.filter(c => c.tipo === 'escada').map(c => cx(c, -MEIA))), false);
+      else { laje('Piso da casa', 'FLOOR', 'piso', -PISO, 0, contornos(casa), false); for (const c of g.abertos) if (c.tipo !== 'jardim') laje('Piso: ' + c.nome, 'FLOOR', 'piso:' + c.id + ':', -PISO, 0, contornos([cx(c)], casa), true); }
+      laje('Forro', 'ROOF', 'forro', H, H + FORRO, contornos(casa, sobre), true);
+      const vs = volumes(p, g, { telhado: true }).map(v => ({ ...v, z0: v.z0 - zero, z1: v.z1 - zero })), caixas = t => vs.filter(v => v.tipo === t), pilares = caixas('pilar').map(v => ({ ...v, z1: VIGA })), postas = [];
+      const vigas = caixas('viga').sort((a, b) => (b.x1 - b.x0 > 12) - (a.x1 - a.x0 > 12)).flatMap(v => T().maiores(T().regiao([v], [...casa, ...postas])).filter(r => Math.min(r.x1 - r.x0, r.y1 - r.y0) >= 12 && Math.max(r.x1 - r.x0, r.y1 - r.y0) > 20).map(r => { postas.push(r); return { ...r, z0: v.z0, z1: v.z1 }; }));
+      const guarda = vs.filter(v => v.tipo === 'guarda' || (v.tipo === 'vidro' && Math.abs(v.z0 - 5) < .1));
+      const ambientes = [...g.fechados.map(c => ({ c, contorno: contornos([cx(c, -MEIA)]) })), ...g.abertos.filter(M.coberto).map(c => ({ c, contorno: contornos([cx(c)], casa) }))].filter(a => a.contorno.length);
+      const escadas = k ? [] : g.fechados.filter(c => c.tipo === 'escada').map(c => { const e = M.escada(c); return { c, degraus: e.degraus.map(d => ({ ...d, z0: d.n > 9 ? d.n * e.espelho - 25 : 0, z1: d.n * e.espelho })) }; });
+      const cobertura = doTelhado(T1, k, zero + H, pisos.length > 1, k ? [] : casas[1] || []);
+      if (cobertura) laje('Beiral e forro das áreas cobertas', 'ROOF', 'beiral', H, H + FORRO, contornos(cobertura.regiao, [...casa, ...sobre]), true);
+      return { p, g, H, zero, paredes: ws, vaos, lajes, pilares, vigas, guarda, ambientes, escadas, cobertura };
+    });
+  }
+
+  /* O telhado de um andar, em alturas da casa inteira. base: por cima da parede; muro: as paredes do andar de cima.
+   * A telha fica com a face de cima no mesmo plano do 3D; o que ficaria aberto entre ela e o forro é fechado por oitões. */
+  function doTelhado(T1, k, base, dobro, muro) {
+    const daqui = z => !dobro || (z >= M.PISO + 280) === !!k, regiao = T1.cobertos.filter(c => daqui(c.z)); if (!regiao.length) return null;
+    const meio = c => ({ ...c, z0: base + FORRO, z1: c.z1 - .5 }), plana = T1.caixas.some(c => c.tipo === 'laje' && daqui(c.z0)), muretas = [], oitoes = [], CHAO = base + FORRO, BEIRA = CHAO + TELHA;
+    for (const c of T1.caixas.filter(c => c.tipo === 'mureta' && daqui(c.z0)).map(meio)) for (const r of T().maiores(T().regiao([c], [...muretas]))) muretas.push({ ...r, z0: c.z0, z1: c.z1 });
+    if (plana) return { regiao, plana: contornos(regiao, muretas), aguas: [], oitoes, muretas, base };
+    const aguas = T().aguas(T1.faces.filter(f => daqui(Math.min(...f.p.map(q => q[2])))), muretas).map(a => ({ ...a, z: (x, y) => a.z(x, y) - .5 })), bordas = [];
+    for (const a of aguas) for (const v of [a.fora, ...a.furos]) v.forEach((p, i) => { // o lado de dentro fica à esquerda de quem percorre o contorno
+      const q = v[(i + 1) % v.length], e = Math.abs(p[0] - q[0]) < .01 ? 'v' : Math.abs(p[1] - q[1]) < .01 ? 'h' : null; if (!e) return;
+      const s = e === 'v' ? Math.sign(q[1] - p[1]) : -Math.sign(q[0] - p[0]), [m, n] = e === 'v' ? (p[1] < q[1] ? [p, q] : [q, p]) : p[0] < q[0] ? [p, q] : [q, p], w = e === 'v' ? 1 : 0; // s: para onde fica o lado de fora
+      bordas.push({ eixo: e, pos: p[1 - w], fora: s, a: m[w], b: n[w], z: t => e === 'v' ? a.z(p[0], t) : a.z(t, p[1]), dentro: -s * (e === 'v' ? a.gx : a.gy) });
+    });
+    const trechos = [];
+    for (const o of bordas) {
+      const v = o.eixo === 'v', faixa = c => v ? [c.y0, c.y1] : [c.x0, c.x1], ponto = t => v ? [o.pos + o.fora * .5, t] : [t, o.pos + o.fora * .5], em = (l, t) => { const [x, y] = ponto(t); return l.find(c => x > c.x0 && x < c.x1 && y > c.y0 && y < c.y1); };
+      const opostas = bordas.filter(q => q.eixo === o.eixo && q.fora === -o.fora && Math.abs(q.pos - o.pos) < .01), ts = [...new Set([o.a, o.b, ...[...opostas.flatMap(q => [q.a, q.b]), ...[...muretas, ...muro].flatMap(faixa)].filter(t => t > o.a && t < o.b)])].sort((m, n) => m - n);
+      for (let i = 0; i + 1 < ts.length; i++) {
+        let [a, b] = [ts[i], ts[i + 1]]; if (b - a < .02) continue; const t = (a + b) / 2, viz = opostas.find(q => q.a < t && q.b > t), mu = em(muretas, t); if (em(muro, t)) continue;
+        const nivel = mu ? mu.z1 : BEIRA; if (viz ? Math.max(o.z(a) - viz.z(a), o.z(b) - viz.z(b)) < 1 : Math.max(o.z(a), o.z(b)) < nivel + 1) continue;
+        const za = o.z(a), zb = o.z(b); if (Math.min(za, zb) < nivel - .01) { const c = a + (b - a) * (nivel - za) / (zb - za); if (za < zb) a = c; else b = c; }
+        const desce = mu ? 0 : TELHA + Math.max(0, -o.dentro) * M.PAREDE, d = mu ? o.fora : -o.fora; // na divisa sobe da mureta; nos outros lugares fica por baixo da telha
+        trechos.push({ eixo: o.eixo, d, c0: Math.min(o.pos, o.pos + d * M.PAREDE), c1: Math.max(o.pos, o.pos + d * M.PAREDE), a, b, base: mu ? mu.z1 : CHAO, topo: [[a, o.z(a) - desce], [b, o.z(b) - desce]] });
+      }
+    }
+    // Trechos vizinhos do mesmo oitão viram um só; onde um oitão encontra outro atravessado, o de topo reto para antes.
+    trechos.sort((m, n) => m.a - n.a);
+    for (const t of trechos) { const u = oitoes.find(u => u.eixo === t.eixo && u.d === t.d && u.c0 === t.c0 && u.base === t.base && Math.abs(u.b - t.a) < .02 && Math.abs(u.topo.at(-1)[1] - t.topo[0][1]) < .02); if (u) { u.b = t.b; u.topo.push(t.topo[1]); } else oitoes.push({ ...t, topo: [...t.topo] }); }
+    const reto = o => Math.max(...o.topo.map(q => q[1])) - Math.min(...o.topo.map(q => q[1])) < .5;
+    const prontos = oitoes.flatMap(o => !reto(o) ? [o] : M.subtrair([o], oitoes.filter(q => q.eixo !== o.eixo && !reto(q) && q.a < o.c1 && q.b > o.c0).map(q => ({ a: q.c0, b: q.c1 }))).map(s => ({ ...o, a: s.a, b: s.b, topo: [[s.a, o.topo[0][1]], [s.b, o.topo[0][1]]] })));
+    return { regiao, aguas, oitoes: prontos.filter(o => o.b - o.a > 1 && Math.max(...o.topo.map(q => q[1])) > o.base + .5), muretas, base };
+  }
+
+  /* ---------- formato ---------- */
+  const num = v => { if (!Number.isFinite(v)) throw new Error('medida inválida'); const t = (Math.abs(v) < 5e-10 ? 0 : v).toFixed(9).replace(/0+$/, ''); return t; };
+  // Texto do IFC: só ASCII; o resto vai pelo código do caractere.
+  const txt = s => "'" + [...String(s)].map(c => { const n = c.codePointAt(0); return c === "'" ? "''" : c === '\\' ? '\\\\' : n >= 32 && n < 127 ? c : n < 32 || n === 127 ? ' ' : n > 0xffff ? '\\X4\\' + n.toString(16).toUpperCase().padStart(8, '0') + '\\X0\\' : '\\X2\\' + n.toString(16).toUpperCase().padStart(4, '0') + '\\X0\\'; }).join('') + "'";
+  // Identificador de 128 bits em 22 letras. Sai do nome da peça: exportar de novo repete o mesmo e o Revit reconhece a peça.
+  const LETRAS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';
+  function guid(s) {
+    let v = 0n;
+    for (let k = 0; k < 4; k++) { let h = 0x811c9dc5 ^ Math.imul(k + 1, 0x9e3779b1); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193 + k * 2); h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; v = v << 32n | BigInt(h >>> 0); }
+    let r = ''; for (let i = 0; i < 22; i++) { r = LETRAS[Number(v & 63n)] + r; v >>= 6n; } return r;
+  }
+
+  function gerarIFC(planta, { nome = '', telhado = planta.telhado || 'quatro', data = new Date() } = {}) {
+    if (!planta.comodos.some(c => !M.aberto(c))) throw new Error('A planta não tem cômodos.');
+    nome = nome.trim() || planta.titulo || 'Planta da casa';
+    const { L, P } = planta.lote, andares = partes(planta, telhado), linhas = [], usados = new Set(), feitos = new Map();
+    const por = (tipo, ...a) => linhas.push(`#${linhas.length + 1}=${tipo}(${a.map(valor).join(',')});`) && '#' + linhas.length;
+    const valor = v => v === null || v === undefined ? '$' : Array.isArray(v) ? '(' + v.map(valor).join(',') + ')' : typeof v === 'number' ? num(v) : v; // texto já vem pronto: #12, .AREA. ou 'nome'
+    const uma = (tipo, ...a) => { const k = tipo + a.map(valor); if (!feitos.has(k)) feitos.set(k, por(tipo, ...a)); return feitos.get(k); }; // pontos, direções e estilos repetidos saem uma vez só
+    const id = k => { const g = guid(nome + '|' + k); if (usados.has(g)) throw new Error('identificador repetido: ' + k); usados.add(g); return txt(g); };
+    const X = x => x / 100, Y = y => (P - y) / 100; // no IFC o y cresce para cima; a rua fica embaixo
+    const pt = (...c) => uma('IFCCARTESIANPOINT', c), dir = (...c) => uma('IFCDIRECTION', c.map(v => { const t = (Math.abs(v) < 1e-12 ? 0 : v).toFixed(12).replace(/0+$/, ''); return Number(t) === 0 ? '0.' : t; })), ZERO = pt(0, 0, 0), CIMA = dir(0, 0, 1);
+    const eixos = (o, x) => uma('IFCAXIS2PLACEMENT3D', o, x && CIMA, x), lugar = (pai, o = ZERO, x = null) => por('IFCLOCALPLACEMENT', pai, eixos(o, x));
+
+    const projeto = id('projeto'), a = de('./quadro.js', 'Quadro').angulo(planta), rad = (a || 0) * Math.PI / 180;
+    const ctx = por('IFCGEOMETRICREPRESENTATIONCONTEXT', null, txt('Model'), '3', '1.E-05', eixos(ZERO), a === null ? null : dir(Math.sin(rad), Math.cos(rad)));
+    const sub = n => por('IFCGEOMETRICREPRESENTATIONSUBCONTEXT', txt(n), txt('Model'), '*', '*', '*', '*', ctx, null, n === 'Axis' ? '.GRAPH_VIEW.' : '.MODEL_VIEW.', null), corpo = sub('Body'), eixo2 = sub('Axis');
+    const si = (t, n, pre) => por('IFCSIUNIT', '*', `.${t}.`, pre || null, `.${n}.`), angulo = si('PLANEANGLEUNIT', 'RADIAN');
+    const grau = por('IFCCONVERSIONBASEDUNIT', por('IFCDIMENSIONALEXPONENTS', '0', '0', '0', '0', '0', '0', '0'), '.PLANEANGLEUNIT.', txt('DEGREE'), por('IFCMEASUREWITHUNIT', 'IFCPLANEANGLEMEASURE(0.017453292519943295)', angulo));
+    const PROJETO = por('IFCPROJECT', projeto, null, txt(nome), txt('Estudo preliminar feito no Gerador de Plantas'), null, null, null, [ctx], por('IFCUNITASSIGNMENT', [si('LENGTHUNIT', 'METRE'), si('AREAUNIT', 'SQUARE_METRE'), si('VOLUMEUNIT', 'CUBIC_METRE'), grau]));
+
+    /* formas */
+    const COR = { parede: [.95, .94, .91], laje: [.8, .79, .76], porta: [.66, .46, .29], portao: [.85, .86, .86], moldura: [1, 1, 1], vidro: [.62, .82, .9, .65], pilar: [.89, .88, .85], terreno: [.73, .8, .65], telha: [.71, .38, .25], ambiente: [.75, .85, .8, .8] };
+    const pinta = (s, cor) => { const [r, g, b, t = 0] = COR[cor]; por('IFCSTYLEDITEM', s, [uma('IFCSURFACESTYLE', txt(cor), '.BOTH.', [uma('IFCSURFACESTYLESHADING', uma('IFCCOLOURRGB', null, r, g, b), t)])], null); return s; };
+    const sobe = (perfil, z, alt, cor) => { const s = por('IFCEXTRUDEDAREASOLID', perfil, eixos(pt(0, 0, z)), CIMA, alt); return cor ? pinta(s, cor) : s; };
+    const ret = (x0, x1, y0, y1) => uma('IFCRECTANGLEPROFILEDEF', '.AREA.', null, uma('IFCAXIS2PLACEMENT2D', pt((x0 + x1) / 2, (y0 + y1) / 2), null), x1 - x0, y1 - y0);
+    const bloco = (x0, x1, y0, y1, z0, z1, cor) => sobe(ret(x0, x1, y0, y1), z0, z1 - z0, cor);
+    const volta = v => { const p = v.map(([x, y]) => pt(X(x), Y(y))); return por('IFCPOLYLINE', [...p, p[0]]); };
+    const perfil = c => c.furos.length ? por('IFCARBITRARYPROFILEDEFWITHVOIDS', '.AREA.', null, volta(c.fora), c.furos.map(volta)) : por('IFCARBITRARYCLOSEDPROFILEDEF', '.AREA.', null, volta(c.fora));
+    const forma = (solidos, ...mais) => por('IFCPRODUCTDEFINITIONSHAPE', null, null, [...mais, por('IFCSHAPEREPRESENTATION', corpo, txt('Body'), txt('SweptSolid'), solidos)]);
+    const naPlanta = (b, cor) => bloco(X(b.x0), X(b.x1), Y(b.y1), Y(b.y0), b.z0 / 100, b.z1 / 100, cor);
+
+    /* terreno, casa e andares */
+    const lSitio = lugar(null), lCasa = lugar(lSitio);
+    const SITIO = por('IFCSITE', id('terreno'), null, txt('Terreno'), null, null, lSitio, forma([bloco(0, X(L), 0, X(P), -.12, -.1, 'terreno')]), null, '.ELEMENT.', null, null, null, null, null);
+    const CASA = por('IFCBUILDING', id('casa'), null, txt(nome), null, null, lCasa, null, null, '.ELEMENT.', null, null, null);
+    const niveis = andares.map((q, k) => { const l = lugar(lCasa, pt(0, 0, q.zero / 100)); return { l, h: por('IFCBUILDINGSTOREY', id(k ? 'andar' + k : 'terreo'), null, txt(k ? 'Primeiro andar' : 'Térreo'), null, null, l, null, null, '.ELEMENT.', q.zero / 100) }; });
+    [[PROJETO, [SITIO]], [SITIO, [CASA]], [CASA, niveis.map(n => n.h)]].forEach(([p, f], i) => por('IFCRELAGGREGATES', id('nivel' + i), null, null, null, p, f));
+
+    let noAndar = []; const tipos = new Map(), props = new Map(), junta = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); }, peca = (h, pset, externo) => { noAndar.push(h); junta(props, pset + '|' + externo, h); return h; };
+
+    // Lajes e águas também levam material e espessura: é por aí que o Revit faz delas pisos e telhados editáveis.
+    const camadas = new Map(), camada = (mat, esp, lado, h) => junta(camadas, [mat, num(esp), lado].join('|'), h);
+
+    /* paredes: a linha do eixo, o corpo e uma camada só, para trocar pela composição da obra */
+    const lParede = new Map(), usos = new Map(), modelos = new Map(), modelo = (k, f) => { if (!modelos.has(k)) modelos.set(k, f()); return modelos.get(k); };
+    // w: { eixo, pos, a, b, externa }, em cm; z0 e alt em metros, a partir do andar
+    const parede = (w, chave, tipo, pai, z0, alt, pre) => {
+      const v = w.eixo === 'v', c = (w.b - w.a) / 100, l = lugar(pai, v ? pt(X(w.pos), Y(w.b), z0) : pt(X(w.a), Y(w.pos), z0), v ? dir(0, 1, 0) : dir(1, 0, 0)), nome = tipo + ' 15 cm';
+      const linha = por('IFCSHAPEREPRESENTATION', eixo2, txt('Axis'), txt('Curve2D'), [por('IFCPOLYLINE', [pt(0, 0), pt(c, 0)])]);
+      const h = peca(por('IFCWALL', id(chave), null, txt(tipo), null, txt(nome), l, forma([bloco(0, c, -MEIA / 100, MEIA / 100, 0, alt, 'parede')], linha), null, pre), 'Pset_WallCommon', w.externa); junta(usos, nome, h); return { h, l };
+    };
+    andares.forEach((q, k) => {
+    const { H } = q, { l: lAndar, h: ANDAR } = niveis[k], aqui = k ? `a${k}:` : ''; noAndar = [];
+    for (const w of q.paredes) {
+      const { h, l } = parede(w, `${aqui}parede:${w.eixo}:${w.pos}:${w.a}`, w.externa ? 'Parede externa' : 'Parede interna', lAndar, 0, H / 100, '.SOLIDWALL.'); w.h = h; lParede.set(w, l);
+    }
+    /* portas, portões e janelas, cada um no seu vão */
+    for (const v of q.vaos) {
+      const { w, tipo } = v, vert = w.eixo === 'v', l = v.larg / 100, z0 = v.z0 / 100, alt = (v.z1 - v.z0) / 100, ini = (vert ? w.b - (v.a + v.larg) : v.a - w.a) / 100, F = .01;
+      const lVao = por('IFCLOCALPLACEMENT', lParede.get(w), eixos(pt(ini, 0, z0))), vao = por('IFCOPENINGELEMENT', id(aqui + 'vao:' + v.k), null, txt('Vão ' + v.cod), null, null, lVao, forma([bloco(0, l, -MEIA / 100 - F, MEIA / 100 + F, 0, alt)]), null, '.OPENING.');
+      por('IFCRELVOIDSELEMENT', id(aqui + 'fura:' + v.k), null, null, null, w.h, vao);
+      const medida = `${Math.round(v.larg)} x ${Math.round(v.z1 - v.z0)}`; let h;
+      if (tipo === 'janela') {
+        const n = `${v.cod} Janela ${medida}`, q = .04, f = [-.025, .025], solidos = [[0, l, 0, q], [0, l, alt - q, alt], [0, q, q, alt - q], [l - q, l, q, alt - q], [l / 2 - q / 2, l / 2 + q / 2, q, alt - q]].map(([a, b, c, d]) => bloco(a, b, ...f, c, d, 'moldura'));
+        solidos.push(bloco(q, l / 2 - q / 2, -.003, .003, q, alt - q, 'vidro'), bloco(l / 2 + q / 2, l - q, -.003, .003, q, alt - q, 'vidro'));
+        h = peca(por('IFCWINDOW', id(aqui + 'janela:' + v.k), null, txt(v.cod), null, txt(n), lugar(lVao), forma(solidos), txt(v.cod), alt, l, '.WINDOW.', '.DOUBLE_PANEL_VERTICAL.', null), 'Pset_WindowCommon', true);
+        junta(tipos, modelo(n, () => por('IFCWINDOWTYPE', id('tipo:' + n), null, txt(n), null, null, null, null, txt(v.cod), null, '.WINDOW.', '.DOUBLE_PANEL_VERTICAL.', null, null)), h);
+      } else {
+        // No IFC a folha abre para o +y da porta; o x sai do lado esquerdo de quem olha para lá.
+        const portao = tipo === 'portao', gira = !portao && v.dir > 0, x0 = (vert ? (gira ? v.a : v.a + v.larg) : (gira ? v.a + v.larg : v.a)), esquerda = v.dobra === x0;
+        const abre = portao ? 'ROLLINGUP' : esquerda ? 'SINGLE_SWING_LEFT' : 'SINGLE_SWING_RIGHT', n = `${v.cod} ${portao ? 'Portão' : 'Porta'} ${medida}${portao ? '' : esquerda ? ' esquerda' : ' direita'}`, q = .03, b = MEIA / 100;
+        const solidos = portao ? [bloco(0, l, -.03, .03, 0, alt, 'portao')] : [bloco(0, q, -b, b, 0, alt, 'moldura'), bloco(l - q, l, -b, b, 0, alt, 'moldura'), bloco(q, l - q, -b, b, alt - q, alt, 'moldura'), bloco(q, l - q, b - .04, b, 0, alt - q, 'porta')];
+        h = peca(por('IFCDOOR', id(aqui + 'porta:' + v.k), null, txt(v.cod), null, txt(n), gira ? lugar(lVao, pt(l, 0, 0), dir(-1, 0, 0)) : lugar(lVao), forma(solidos), txt(v.cod), alt, l, portao ? '.GATE.' : '.DOOR.', `.${abre}.`, null), 'Pset_DoorCommon', v.externo);
+        junta(tipos, modelo(n, () => por('IFCDOORTYPE', id('tipo:' + n), null, txt(n), null, null, null, null, txt(v.cod), null, portao ? '.GATE.' : '.DOOR.', `.${abre}.`, null, null)), h);
+      }
+      por('IFCRELFILLSELEMENT', id(aqui + 'enche:' + v.k), null, null, null, vao, h);
+    }
+
+    /* lajes, pilares, vigas e escada */
+    // o furo da laje é um vão, como o de uma janela: com ele no contorno, o Revit não faz a laje editável
+    for (const s of q.lajes) {
+      const l = lugar(lAndar, pt(0, 0, s.z0 / 100), dir(1, 0, 0)), e = (s.z1 - s.z0) / 100, h = peca(por('IFCSLAB', id(aqui + s.k), null, txt(s.nome), null, txt(`${s.nome.split(':')[0]} ${s.z1 - s.z0} cm`), l, forma([sobe(perfil({ fora: s.fora, furos: [] }), 0, e, 'laje')]), null, `.${s.tipo}.`), 'Pset_SlabCommon', s.externa); camada('Concreto', s.z1 - s.z0, '.POSITIVE.', h);
+      s.furos.forEach((f, i) => { const v = por('IFCOPENINGELEMENT', id(`${aqui}furo:${s.k}:${i}`), null, txt('Abertura na laje'), null, null, por('IFCLOCALPLACEMENT', l, eixos(ZERO)), forma([sobe(perfil({ fora: f, furos: [] }), -.01, e + .02)]), null, '.OPENING.'); por('IFCRELVOIDSELEMENT', id(`${aqui}furafuro:${s.k}:${i}`), null, null, null, h, v); });
+    }
+    // pilar e viga: perfil no ponto de partida da peça, empurrado no comprimento dela
+    q.pilares.forEach(b => { const l = (b.x1 - b.x0) / 200, a = (b.y1 - b.y0) / 200; peca(por('IFCCOLUMN', id(`${aqui}pilar:${b.x0}:${b.y0}`), null, txt('Pilar'), null, txt(`Pilar ${b.x1 - b.x0} x ${b.y1 - b.y0}`), lugar(lAndar, pt(X(b.x0) + l, Y(b.y0) - a, b.z0 / 100)), forma([bloco(-l, l, -a, a, 0, (b.z1 - b.z0) / 100, 'pilar')]), null, '.COLUMN.'), 'Pset_ColumnCommon', true); });
+    q.vigas.forEach(b => {
+      const deitada = b.x1 - b.x0 > b.y1 - b.y0, larg = Math.min(b.x1 - b.x0, b.y1 - b.y0) / 200, alt = (b.z1 - b.z0) / 200, comp = Math.max(b.x1 - b.x0, b.y1 - b.y0) / 100, o = pt(deitada ? X(b.x0) : X(b.x0) + larg, deitada ? Y(b.y0) - larg : Y(b.y1), b.z0 / 100 + alt);
+      peca(por('IFCBEAM', id(`${aqui}viga:${b.x0}:${b.y0}`), null, txt('Viga'), null, txt(`Viga ${Math.round(larg * 200)} x ${Math.round(alt * 200)}`), por('IFCLOCALPLACEMENT', lAndar, por('IFCAXIS2PLACEMENT3D', o, deitada ? dir(1, 0, 0) : dir(0, 1, 0), deitada ? dir(0, 1, 0) : dir(-1, 0, 0))), forma([bloco(-larg, larg, -alt, alt, 0, comp, 'pilar')]), null, '.BEAM.'), 'Pset_BeamCommon', true);
+    });
+    for (const e of q.escadas) peca(por('IFCSTAIR', id('escada:' + e.c.id), null, txt(e.c.nome), null, null, lugar(lAndar), forma(e.degraus.map(d => naPlanta(d, 'laje'))), null, '.HALF_TURN_STAIR.'), 'Pset_StairCommon', false);
+    if (q.guarda.length) for (const s of q.p.comodos.filter(c => c.tipo === 'sacada')) { const l = q.guarda.filter(b => b.x0 >= s.x - 1 && b.x1 <= s.x + s.w + 1 && b.y0 >= s.y - 1 && b.y1 <= s.y + s.h + 1); if (l.length) peca(por('IFCRAILING', id(aqui + 'guarda:' + s.id), null, txt('Guarda-corpo'), null, txt('Guarda-corpo 110 cm'), lugar(lAndar), forma(l.map(b => naPlanta(b, b.tipo === 'vidro' ? 'vidro' : 'portao'))), null, '.GUARDRAIL.'), 'Pset_RailingCommon', true); }
+
+    /* telhado: um conjunto com uma peça por água; oitões e muretas são paredes */
+    if (q.cobertura) {
+      const c = q.cobertura, lT = lugar(lAndar), z = v => (v - q.zero) / 100, vez = new Map(), partes = [];
+      const agua = o => { // o perfil fica no plano da água e desce reto, para as juntas fecharem sem folga
+        const n = [o.n[0], -o.n[1], o.n[2]], u = Math.abs(o.n[0]) > Math.abs(o.n[1]) ? [0, 1, 0] : [1, 0, 0], w = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]], P3 = ([x, y]) => [X(x), Y(y), z(o.z(x, y))], O = P3(o.fora[0]), pt2 = p => { const d = P3(p).map((v, i) => v - O[i]); return pt(d[0] * u[0] + d[1] * u[1], d[0] * w[0] + d[1] * w[1] + d[2] * w[2]); };
+        const linha = v => { const l = v.map(pt2); return por('IFCPOLYLINE', [...l, l[0]]); }, pf = o.furos.length ? por('IFCARBITRARYPROFILEDEFWITHVOIDS', '.AREA.', null, linha(o.fora), o.furos.map(linha)) : por('IFCARBITRARYCLOSEDPROFILEDEF', '.AREA.', null, linha(o.fora));
+        return pinta(por('IFCEXTRUDEDAREASOLID', pf, por('IFCAXIS2PLACEMENT3D', pt(...O), dir(...n), dir(...u)), dir(0, -w[2], -n[2]), TELHA / 100), 'telha');
+      };
+      const numero = n => { vez.set(n, (vez.get(n) || 0) + 1); return vez.get(n); }, laje = (nome, solido) => { const h = por('IFCSLAB', id(`${aqui}telhado:${nome}:${numero(nome)}`), null, txt(nome), null, txt(nome), lugar(lT), forma([solido]), null, '.ROOF.'); partes.push(h); junta(props, 'Pset_SlabCommon|true', h); return h; };
+      for (const o of c.aguas) camada('Telha', TELHA * o.n[2], '.NEGATIVE.', laje('Água do telhado, 30%', agua(o)));
+      for (const o of c.plana || []) camada('Concreto', TELHA, '.POSITIVE.', laje('Laje impermeabilizada', sobe(perfil(o), z(c.base + FORRO), TELHA / 100, 'laje')));
+      const R = por('IFCROOF', id(aqui + 'telhado'), null, txt('Telhado'), null, txt(T().TIPOS[c.plana ? 'platibanda' : k + 1 < andares.length ? 'quatro' : telhado]), lT, null, null, c.plana ? '.FLAT_ROOF.' : telhado === 'duas' && k + 1 === andares.length ? '.GABLE_ROOF.' : '.HIP_ROOF.'); noAndar.push(R); if (partes.length) por('IFCRELAGGREGATES', id(aqui + 'aguas'), null, null, null, R, partes);
+      const daParede = (tipo, k, l, solido, pre) => peca(por('IFCWALL', id(aqui + k), null, txt(tipo), null, txt(tipo + ' 15 cm'), l, forma([solido]), null, pre), 'Pset_WallCommon', true);
+      for (const m of c.muretas) {
+        const deitada = Math.abs(m.y1 - m.y0 - M.PAREDE) < .01, chave = `${aqui}mureta:${m.x0}:${m.y0}:${m.x1}:${m.y1}`, tipo = c.plana ? 'Platibanda' : 'Mureta da calha';
+        if (deitada || Math.abs(m.x1 - m.x0 - M.PAREDE) < .01) parede(deitada ? { eixo: 'h', pos: (m.y0 + m.y1) / 2, a: m.x0, b: m.x1, externa: true } : { eixo: 'v', pos: (m.x0 + m.x1) / 2, a: m.y0, b: m.y1, externa: true }, chave, tipo, lAndar, z(m.z0), (m.z1 - m.z0) / 100, '.PARAPET.');
+        else daParede(tipo, chave.slice(aqui.length), lugar(lAndar), naPlanta({ ...m, z0: m.z0 - q.zero, z1: m.z1 - q.zero }, 'parede'), '.PARAPET.');
+      }
+      for (const o of c.oitoes) { // perfil em pé, empurrado na espessura da parede; dir: para onde o comprimento cresce
+        const v = o.eixo === 'v', l = v ? lugar(lAndar, pt(X(o.c1), Y(o.b), 0), dir(0, 1, 0)) : lugar(lAndar, pt(X(o.a), Y(o.c1), 0)), s = t => (v ? o.b - t : t - o.a) / 100, ps = [[o.a, o.base], [o.b, o.base], ...[...o.topo].reverse()].filter((p, i, a) => Math.hypot(p[0] - a.at(i - 1)[0], p[1] - a.at(i - 1)[1]) > .02).map(([t, h]) => pt(s(t), z(h)));
+        const pf = por('IFCARBITRARYCLOSEDPROFILEDEF', '.AREA.', null, por('IFCPOLYLINE', [...ps, ps[0]])); // no perfil, x é o comprimento e y a altura
+        daParede('Oitão', `oitao:${o.eixo}:${o.c0}:${o.a}:${o.base}`, l, pinta(por('IFCEXTRUDEDAREASOLID', pf, por('IFCAXIS2PLACEMENT3D', pt(0, M.PAREDE / 100, 0), dir(0, -1, 0), dir(1, 0, 0)), CIMA, M.PAREDE / 100), 'parede'), '.SOLIDWALL.');
+      }
+    }
+
+    /* ambientes */
+    // Cômodo cercado de paredes diz quais são elas, e o Revit usa as próprias paredes como limite. Entre dois cômodos com passagem
+    // aberta falta parede: um dos dois vai sem essa lista e o Revit desenha linhas de separação em volta dele.
+    const soltos = new Set(q.ambientes.filter(a => M.aberto(a.c)).map(a => a.c.id)); for (const o of q.g.passagens) if (o.modo === 'aberto' && !soltos.has(o.a) && !soltos.has(o.b)) soltos.add(q.g.porId[o.a].w * q.g.porId[o.a].h < q.g.porId[o.b].w * q.g.porId[o.b].h ? o.a : o.b);
+    const amb = q.ambientes.map(({ c, contorno }, i) => {
+      const fora = M.aberto(c), area = contorno.reduce((s, o) => s + [o.fora, ...o.furos].reduce((t, v) => t + v.reduce((u, p, j) => { const n = v[(j + 1) % v.length]; return u + (p[0] * n[1] - n[0] * p[1]) / 2e4; }, 0), 0), 0);
+      const h = por('IFCSPACE', id(aqui + 'ambiente:' + c.id), null, txt((k ? k : '') + String(i + 1).padStart(2, '0')), null, null, lugar(lAndar), forma(contorno.map(o => sobe(perfil(o), 0, (fora ? VIGA : H) / 100, 'ambiente'))), txt(c.nome), '.ELEMENT.', M.ehGaragem(c) ? '.PARKING.' : fora ? '.EXTERNAL.' : '.INTERNAL.', null);
+      por('IFCRELDEFINESBYPROPERTIES', id(aqui + 'q:' + c.id), null, null, null, [h], por('IFCELEMENTQUANTITY', id(aqui + 'area:' + c.id), null, txt('Qto_SpaceBaseQuantities'), null, null, [por('IFCQUANTITYAREA', txt('NetFloorArea'), null, null, area, null)]));
+      if (!soltos.has(c.id)) { const r = cx(c, .5 - MEIA); q.paredes.forEach(w => { const b = caixaDe(w), dx = Math.min(b.x1, r.x1) - Math.max(b.x0, r.x0), dy = Math.min(b.y1, r.y1) - Math.max(b.y0, r.y0); if (dx > 0 && dy > 0 && Math.max(dx, dy) > 1) por('IFCRELSPACEBOUNDARY', id(`${aqui}limite:${c.id}:${w.eixo}:${w.pos}:${w.a}`), null, null, null, h, w.h, null, '.PHYSICAL.', w.externa ? '.EXTERNAL.' : '.INTERNAL.'); }); }
+      return h;
+    });
+    por('IFCRELAGGREGATES', id(aqui + 'ambientes'), null, null, null, ANDAR, amb);
+    por('IFCRELCONTAINEDINSPATIALSTRUCTURE', id(aqui + 'contem'), null, null, null, noAndar, ANDAR);
+    });
+    const material = por('IFCMATERIAL', txt('Alvenaria'), null, null);
+    for (const [n, l] of usos) {
+      const e = n.replace(' 15 cm', ''), cam = por('IFCMATERIALLAYERSET', [por('IFCMATERIALLAYER', material, M.PAREDE / 100, null, txt('Parede acabada'), null, null, null)], txt(n), null), t = por('IFCWALLTYPE', id('tipo:parede:' + e), null, txt(n), null, null, null, null, null, null, /^Parede/.test(n) ? '.SOLIDWALL.' : '.PARAPET.');
+      por('IFCRELASSOCIATESMATERIAL', id('mat:tipo:' + e), null, null, null, [t], cam); por('IFCRELASSOCIATESMATERIAL', id('mat:' + e), null, null, null, l, por('IFCMATERIALLAYERSETUSAGE', cam, '.AXIS2.', '.POSITIVE.', -MEIA / 100, null)); for (const h of l) junta(tipos, t, h);
+    }
+    for (const [k, l] of camadas) { const [mat, esp, lado] = k.split('|'); por('IFCRELASSOCIATESMATERIAL', id('mat:' + k), null, null, null, l, por('IFCMATERIALLAYERSETUSAGE', por('IFCMATERIALLAYERSET', [por('IFCMATERIALLAYER', uma('IFCMATERIAL', txt(mat), null, null), Number(esp) / 100, null, txt(mat), null, null, null)], txt(`${mat} ${Number(esp).toFixed(1).replace('.0', '')} cm`), null), '.AXIS3.', lado, 0, null)); }
+    for (const [t, l] of tipos) por('IFCRELDEFINESBYTYPE', id('ehtipo:' + t), null, null, null, l, t);
+    for (const [k, l] of props) { const [n, e] = k.split('|'); por('IFCRELDEFINESBYPROPERTIES', id('p:' + k), null, null, null, l, por('IFCPROPERTYSET', id('ps:' + k), null, txt(n), null, [uma('IFCPROPERTYSINGLEVALUE', txt('IsExternal'), null, `IFCBOOLEAN(.${e === 'true' ? 'T' : 'F'}.)`, null)])); }
+
+    const quando = data.toISOString().slice(0, 19);
+    return ['ISO-10303-21;', 'HEADER;', "FILE_DESCRIPTION(('ViewDefinition [DesignTransferView_V1.0]'),'2;1');", `FILE_NAME(${txt(nome + '.ifc')},'${quando}',(''),(''),'Gerador de Plantas','Gerador de Plantas','');`, "FILE_SCHEMA(('IFC4'));", 'ENDSEC;', 'DATA;', ...linhas, 'ENDSEC;', 'END-ISO-10303-21;', ''].join('\n');
+  }
+
+  const api = { gerarIFC, partes, guid, caixaDe };
+  if (no) module.exports = api; else raiz.PlantaIFC = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>
@@ -5902,6 +6219,13 @@ precision mediump float; void main(){}`;
     const nome = nomeAtual || planta.titulo || '';
     try { baixar(window.PlantaDXF.gerarDXF(planta, { nome }), 'application/dxf', window.PlantaPDF.nomeArquivo(nome).replace(/pdf$/, 'dxf')); avisar('DXF baixado, em metros. Abra no AutoCAD ou importe no Revit.'); }
     catch (e) { console.error(e); avisar('Não consegui gerar o DXF desta planta.'); }
+  };
+
+  $('#baixarIfc').onclick = () => {
+    if (!planta.comodos.some(c => !M.aberto(c))) return avisar('Adicione um cômodo no térreo antes de baixar o IFC.');
+    const nome = nomeAtual || planta.titulo || '';
+    try { baixar(window.PlantaIFC.gerarIFC(planta, { nome }), 'application/x-step', window.PlantaPDF.nomeArquivo(nome).replace(/pdf$/, 'ifc')); avisar(`IFC baixado, com telhado: ${window.Telhado.TIPOS[planta.telhado || 'quatro'].toLowerCase()}. No Revit, use Abrir > IFC.`); }
+    catch (e) { console.error(e); avisar('Não consegui gerar o IFC desta planta.'); }
   };
 
   /* compartilhar: a planta vai inteira no endereço */
